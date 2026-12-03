@@ -14,7 +14,7 @@ no video leaves your computer.
 | ✌️ Two fingers up, hold hand above / below where you started | Keep scrolling up / down (joystick) |
 | 🙂 Tilt head down / up | Scroll down / up, only while no hand is in view (can be turned off) |
 | ✋ Hold open palm still (1 s) | Pause / resume camera control |
-| 🔪 Quick flat-hand slice from your left to your right | Close the current tab (with a slice animation) |
+| 🔪 Quick flat-hand slice sideways (either direction) | Close the current tab (with a slice animation) |
 
 Pointing works like an air mouse: only a small box of the camera picture (the "zone") maps to
 the screen. Pushing past its edge drags the box along while the cursor stays at the screen edge,

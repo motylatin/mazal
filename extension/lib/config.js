@@ -66,12 +66,21 @@ export const CONFIG = Object.freeze({
   },
 
   slice: {
-    /** GUESS: a flat hand must travel this much of the frame width, left to right... */
-    minDx: 0.3,
+    /**
+     * Loosened after the first real try, where the slice never fired.
+     * Horizontal travel needed, as a fraction of the camera frame width...
+     */
+    minDx: 0.2,
     /** ...within this many ms... */
-    maxMs: 450,
-    /** ...staying roughly horizontal (|dy| <= dx * maxSlope). */
-    maxSlope: 0.6,
+    maxMs: 500,
+    /** ...staying roughly level (|dy| <= dx * maxSlope). */
+    maxSlope: 1.0,
+    /** The hand only needs to look open in this share of frames: fingers blur at speed. */
+    minOpenShare: 0.3,
+    /** Tracking lost for up to this long mid-swipe (motion blur) does not break the swipe. */
+    maxGapMs: 300,
+    /** Accept right-to-left too, so the direction can never be the reason it fails. */
+    bothDirections: true,
     cooldownMs: 1500,
   },
 

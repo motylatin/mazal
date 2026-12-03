@@ -11,7 +11,8 @@ import { SliceDetector } from './slice-detector.js';
  *
  * @typedef {{type:'cursor', x:number, y:number, visible:boolean, mode:string,
  *   progress:number, paused:boolean, scrollDir:-1|0|1,
- *   zone:{x:number,y:number,w:number,h:number}|null, hand:{x:number,y:number}|null}} CursorEvent
+ *   zone:{x:number,y:number,w:number,h:number}|null, hand:{x:number,y:number}|null,
+ *   sliceProgress:number, sliceHint:string|null}} CursorEvent
  *   (`zone` and `hand` are camera-frame fractions, mirrored, for drawing a preview.)
  * @typedef {{type:'click'|'openInNewTab', x:number, y:number}} PointEvent
  * @typedef {{type:'scroll', dy:number, source:'hand'|'head'}} ScrollEvent
@@ -59,6 +60,7 @@ export class GestureEngine {
     this.slice = new SliceDetector(config.slice);
     this.zone = new PointerZone(...this.zoneSize());
     this.hand = null;           // smoothed hand position, camera space
+    this.sliceState = { fired: false, progress: 0, hint: null };
 
     this.paused = false;
     this.cursor = { x: 0.5, y: 0.5 };
@@ -129,7 +131,8 @@ export class GestureEngine {
     if (!this.paused) {
       if (this.hand && !this.lockedAt) this.cursor = this.zone.map(this.hand);
       this.handScroll(cam, dt, events);
-      if (this.slice.update(t, cam, measured ? isOpenHand(measured) : false)) {
+      this.sliceState = this.slice.update(t, cam, measured ? isOpenHand(measured) : false);
+      if (this.sliceState.fired) {
         events.push({ type: 'closeTab', y: this.cursor.y });
         this.holdDone = true; // the open hand of a slice must not also pause
       }
@@ -260,6 +263,8 @@ export class GestureEngine {
       scrollDir: this.scrollDir,
       zone: this.zone.rect(),
       hand: this.hand,
+      sliceProgress: this.sliceState.progress,
+      sliceHint: this.sliceState.hint,
     };
   }
 }

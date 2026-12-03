@@ -28,7 +28,7 @@
         <li data-goal="headscroll">🙂 Scroll by tilting your head</li>
         <li data-goal="pause">✋ Pause (hold palm still)</li>
         <li data-goal="resume">✋ Resume (hold palm again)</li>
-        <li data-goal="slice">🔪 Slice left → right</li>
+        <li data-goal="slice">🔪 Slice sideways</li>
       </ul>
       <div class="settings">
         <label>Cursor sensitivity <input type="range" id="sensitivity" min="1" max="5" step="1"></label>
@@ -92,8 +92,11 @@
 
     <section class="card">
       <h2>5. Close tab</h2>
-      <p>With a flat, open hand, swipe quickly from your left to your right, like slicing fruit.
-         Here the page springs back; on other pages the tab closes. Reopen a closed tab with Ctrl+Shift+T.</p>
+      <p>With a flat, open hand, swipe quickly sideways across the camera, like slicing fruit
+         (about a fifth of the picture's width is enough). Here the page springs back; on other pages
+         the tab closes. Reopen a closed tab with Ctrl+Shift+T.</p>
+      <div class="meter" aria-label="Slice strength"><div id="slice-meter"></div></div>
+      <p class="slice-status"><span id="slice-hand" class="dot"></span> <span id="slice-hint">Swipe to see how close you get.</span></p>
     </section>
 
     <section class="card article">

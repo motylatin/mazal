@@ -72,7 +72,7 @@ test('fast left-to-right slice with an open hand closes the tab once', () => {
   assert.deepEqual(types(events), ['closeTab']);
 });
 
-test('slice in the other direction, slowly, or while pointing does nothing', () => {
+test('slice slowly or while pointing does nothing', () => {
   const sweep = (shape, step, frames) => {
     const { engine, state } = setup();
     run(engine, state, shape, 200);
@@ -80,7 +80,6 @@ test('slice in the other direction, slowly, or while pointing does nothing', () 
     for (let i = 0; i < frames; i++) events.push(...run(engine, state, shape, STEP, { dx: step * i }));
     return types(events).filter((t) => t === 'closeTab');
   };
-  assert.deepEqual(sweep(SHAPES.palm, 0.04, 10), [], 'right to left');
   assert.deepEqual(sweep(SHAPES.palm, -0.01, 40), [], 'slow');
   assert.deepEqual(sweep(SHAPES.point, -0.04, 10), [], 'pointing');
 });

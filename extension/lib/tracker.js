@@ -33,6 +33,10 @@ export class Tracker {
             baseOptions: { modelAssetPath: `${VENDOR}models/hand_landmarker.task`, delegate },
             runningMode: 'VIDEO',
             numHands: 1,
+            // Lower than the 0.5 defaults so tracking holds on to a fast,
+            // motion-blurred hand during a slice instead of dropping it.
+            minHandPresenceConfidence: 0.3,
+            minTrackingConfidence: 0.3,
           }),
           FaceLandmarker.createFromOptions(fileset, {
             baseOptions: { modelAssetPath: `${VENDOR}models/face_landmarker.task`, delegate },

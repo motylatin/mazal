@@ -28,6 +28,7 @@ window.addEventListener('camerabrowser:gesture', ({ detail: e }) => {
   switch (e.type) {
     case 'cursor':
       drawZone(e);
+      drawSlice(e);
       break;
     case 'click': {
       const name = e.target?.closest?.('button, a')?.textContent?.trim();
@@ -50,6 +51,8 @@ window.addEventListener('camerabrowser:gesture', ({ detail: e }) => {
     case 'slice':
       show('Slice! (tab would close)');
       tick('slice');
+      slicePeak = 1;
+      $('slice-hint').textContent = 'Slice recognised!';
       break;
   }
 });
@@ -136,3 +139,20 @@ async function startPreview() {
   }
 }
 startPreview();
+
+// ---------- slice coaching ----------
+
+/** Peak slice strength, decaying slowly so a fast swipe stays readable. */
+let slicePeak = 0;
+let lastHint = null;
+
+function drawSlice({ visible, sliceProgress = 0, sliceHint = null }) {
+  slicePeak = Math.max(slicePeak * 0.96, sliceProgress);
+  const meter = $('slice-meter');
+  meter.style.width = `${Math.round(slicePeak * 100)}%`;
+  meter.classList.toggle('full', slicePeak >= 0.99);
+  $('slice-hand').classList.toggle('on', !!visible);
+  $('slice-hand').title = visible ? 'Hand tracked' : 'Hand not visible';
+  if (sliceHint && sliceHint !== lastHint) $('slice-hint').textContent = sliceHint;
+  lastHint = sliceHint;
+}
