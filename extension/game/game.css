@@ -48,3 +48,4 @@ body.hurt::after { content: ""; position: fixed; inset: 0; pointer-events: none;
 body.shake #scene { animation: shake .35s; }
 @keyframes shake { 20% { transform: translate(-8px, 4px); } 40% { transform: translate(7px, -5px); } 60% { transform: translate(-5px, 3px); } 80% { transform: translate(3px, -2px); } }
 @media (max-width: 560px) { .levels { grid-template-columns: 1fr; } .panel h1 { font-size: 30px; } }
+.back { color: var(--accent); }

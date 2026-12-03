@@ -1,0 +1,15 @@
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; font: 17px/1.5 system-ui, sans-serif; color: #eef4ff;
+  background: radial-gradient(ellipse at 50% 20%, #2b2f6b 0%, #12142e 60%, #090a18 100%); }
+main { max-width: 860px; margin: 0 auto; padding: 48px 16px; text-align: center; }
+h1 { margin: 0 0 6px; font-size: 40px; }
+p { color: #a9b6d6; margin: 0 0 28px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; }
+.card { display: flex; flex-direction: column; gap: 8px; align-items: center; padding: 26px 22px; border-radius: 22px;
+  text-decoration: none; color: inherit; transition: transform .15s, box-shadow .15s; }
+.card:hover, .card:focus-visible { transform: translateY(-4px); box-shadow: 0 14px 30px rgba(0,0,0,.4); }
+.card .art { font-size: 64px; line-height: 1.1; }
+.card strong { font-size: 26px; }
+.card em { font-style: normal; font-size: 14px; opacity: .8; }
+.prism { background: linear-gradient(160deg, #1d2a6b, #4a1d6b); border: 1px solid rgba(120,160,255,.35); }
+.carnival { background: linear-gradient(160deg, #ff6b7a, #ff9f1c); color: #3b1d4f; font-family: "Comic Sans MS", "Chalkboard SE", ui-rounded, system-ui, sans-serif; }

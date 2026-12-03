@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Carnival Pop!</title>
+  <link rel="stylesheet" href="carnival.css">
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <div id="floats"></div>
+  <div id="reticle" class="reticle" hidden><div class="power"></div><div class="dot"></div></div>
+
+  <div id="hud" class="hud" hidden>
+    <div class="hud-left">
+      <button id="btn-home" class="icon" title="Booths (Esc)">🏠</button>
+      <div>
+        <div id="hud-booth" class="hud-booth"></div>
+        <div id="hud-balls" class="balls" aria-label="Balls left"></div>
+      </div>
+    </div>
+    <div class="hud-mid">
+      <div class="score"><span id="hud-score">0</span></div>
+      <div class="meter"><div id="hud-fill" class="fill"></div><span class="tick" style="--at:0"></span><span class="tick" style="--at:1"></span><span class="tick" style="--at:2"></span></div>
+    </div>
+    <div class="hud-right">
+      <div id="hud-freeze" class="badge freeze" hidden>❄ <span>5</span></div>
+      <div id="hud-rainbow" class="badge rainbow" hidden>🌈 Rainbow ball!</div>
+      <div id="hud-combo" class="badge combo" hidden>x2</div>
+      <button id="btn-sound" class="icon" title="Sound on / off">🔊</button>
+    </div>
+  </div>
+
+  <p id="banner" class="banner" hidden></p>
+
+  <section class="panel" data-panel="menu" hidden>
+    <h1 class="logo">Carnival <span>Pop!</span></h1>
+    <p class="lead">Aim with your finger or the mouse. <b>Pinch (or click) to throw</b>, hold a little longer for a stronger throw.</p>
+    <div id="booths" class="booths"></div>
+    <div class="shelf">
+      <h2>🏆 Prize Shelf <small id="total-stars"></small></h2>
+      <div id="plush" class="plush"></div>
+      <h3>Pick your ball</h3>
+      <div id="ball-picks" class="ball-picks"></div>
+    </div>
+    <div class="options">
+      <label><input type="checkbox" id="opt-guide" checked> Show aim guide</label>
+      <label><input type="checkbox" id="opt-sound" checked> Sound and music</label>
+      <a class="back" href="../games/games.html">← All games</a>
+    </div>
+  </section>
+
+  <section class="panel results" data-panel="results" hidden>
+    <h1 id="res-title">Hooray!</h1>
+    <div id="res-stars" class="big-stars"></div>
+    <p id="res-text"></p>
+    <p id="res-prize" class="prize" hidden></p>
+    <div class="buttons">
+      <button id="btn-next">Next booth ➜</button>
+      <button id="btn-again" class="alt">Play again</button>
+      <button id="btn-booths" class="ghost">All booths</button>
+    </div>
+  </section>
+
+  <p id="paused" class="paused" hidden>Paused (hold open palm to resume)</p>
+
+  <script src="../content/content.js"></script>
+  <script type="module" src="main.js"></script>
+</body>
+</html>

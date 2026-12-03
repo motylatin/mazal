@@ -46,7 +46,7 @@ async function init() {
   });
   $('practice').addEventListener('click', () => chrome.tabs.create({ url: 'practice/practice.html' }));
   $('options').addEventListener('click', () => chrome.runtime.openOptionsPage());
-  $('game').addEventListener('click', () => chrome.tabs.create({ url: 'game/game.html' }));
+  $('game').addEventListener('click', () => chrome.tabs.create({ url: 'games/games.html' }));
 }
 
 /** Lists the enabled gestures with what each is currently assigned to. */

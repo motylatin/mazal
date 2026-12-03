@@ -28,8 +28,18 @@ to the screen. Pushing past its edge drags the box along while the cursor stays 
 edge, so you can bring your hand back to a comfortable spot at any time. Settings can resize
 the box or pin it in place; on the practice page you can drag a pinned box to where you want it.
 
-**Prism Slash** (from the popup) is an original slicing game with four levels for practising
-fast, accurate swipes: slice glowing prisms, avoid spiked mines. It works with the mouse too.
+**Games** (from the popup) open a game selection page. Both games work with the mouse too.
+
+- **Prism Slash**: an original slicing game with four levels for practising fast, accurate
+  swipes: slice glowing prisms, avoid spiked mines.
+- **Carnival Pop!**: a kid-friendly (ages 5-10) 3D fairground throwing game for practising
+  pointing and pinching. Aim with your finger, pinch to throw and hold the pinch longer for a
+  stronger throw. Five booths (Can Tower, Duck Pond, Balloon Wall, Puppet Theater and a
+  clockwork robot Grand Finale), each with limited balls, a target score and 1-3 stars; one
+  star opens the next booth. Combos, a Golden Duck, a Rainbow Ball (every 4 hits in a row,
+  splashes nearby targets), a Freeze Clock, and a Prize Shelf of plush toys and ball designs
+  unlocked with stars. All models, textures, music and sounds are generated in code
+  (`extension/carnival/`).
 
 Head tilt can re-centre itself automatically (Settings → Scrolling), following slow changes in
 posture while ignoring deliberate tilts. The popup shows tracking speed (frames per second and
