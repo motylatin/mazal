@@ -165,7 +165,7 @@ function setMode(mode) {
   for (const p of document.querySelectorAll('.panel')) p.hidden = p.dataset.panel !== mode;
   // In menus the extension's own cursor is used to press buttons; while
   // playing the game draws its reticle instead.
-  window.__cameraBrowserHideCursor = mode === 'playing';
+  window.__cameraBrowserHideCursor = mode === 'playing' && !state.paused;
   if (mode === 'menu') renderMenu();
   if (mode !== 'playing') {
     document.body.classList.remove('frozen', 'slowmo');
@@ -614,13 +614,24 @@ function setAim(x, y, source) {
 }
 
 let lastMode = null;
+/**
+ * Pause state follows the camera's: 'paused' events, and the `paused` flag
+ * every cursor event carries (so a missed event can never leave the game
+ * stuck). While paused the extension's own cursor is shown, so its ring
+ * shows the open-palm hold that resumes.
+ */
+function setPaused(paused) {
+  if (paused === state.paused) return;
+  state.paused = paused;
+  $('paused').hidden = !paused;
+  if (paused) charge.start = null;
+  window.__cameraBrowserHideCursor = state.mode === 'playing' && !paused;
+}
+
 window.addEventListener('camerabrowser:gesture', ({ detail: e }) => {
-  if (e.type === 'paused') {
-    state.paused = e.paused;
-    $('paused').hidden = !e.paused;
-    if (e.paused) charge.start = null;
-  }
+  if (e.type === 'paused') setPaused(e.paused);
   if (e.type !== 'cursor') return;
+  setPaused(!!e.paused);
   if (!e.visible || e.paused) {
     // Hand lost mid-throw: throw anyway rather than swallow it.
     if (lastMode === 'pinch') release();
@@ -649,6 +660,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 $('btn-home').addEventListener('click', toMenu);
+$('btn-resume').addEventListener('click', () => chrome.runtime.sendMessage({ type: 'toggle-pause' }).catch(() => {}));
 $('btn-booths').addEventListener('click', toMenu);
 $('btn-again').addEventListener('click', () => startBooth(state.boothIndex));
 $('btn-next').addEventListener('click', () => startBooth(state.boothIndex + 1));

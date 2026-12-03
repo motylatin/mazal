@@ -89,7 +89,13 @@ async function main() {
     if (msg.target !== Target.OFFSCREEN) return;
     if (msg.type === Msg.SETTINGS) engine.updateSettings(msg.settings);
     if (msg.type === Msg.RECALIBRATE) engine.recalibrateHead();
-    if (msg.type === Msg.TOGGLE_PAUSE) reportStatus({ paused: engine.togglePause() });
+    if (msg.type === Msg.TOGGLE_PAUSE) {
+      const paused = engine.togglePause();
+      reportStatus({ paused });
+      // Pages (the games) need to hear about it too, not just the popup;
+      // without this, Resume in the popup left a game stuck on "Paused".
+      send(Msg.GESTURES, { events: [{ type: 'paused', paused, via: null }] });
+    }
   });
 
   try {

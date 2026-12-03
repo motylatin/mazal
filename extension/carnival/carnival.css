@@ -67,7 +67,10 @@ button.icon { background: rgba(255,255,255,.9); color: var(--ink); padding: 6px 
 .banner { position: fixed; left: 50%; top: 24%; transform: translateX(-50%); margin: 0; padding: 10px 28px; border-radius: 999px;
   background: var(--cream); font-size: 28px; font-weight: 800; box-shadow: 0 5px 0 rgba(0,0,0,.25); pointer-events: none; animation: bannerIn .35s; text-align: center; max-width: calc(100% - 32px); }
 @keyframes bannerIn { from { transform: translateX(-50%) scale(.5); opacity: 0; } }
-.paused { position: fixed; inset: auto 0 45% 0; text-align: center; font-size: 30px; font-weight: 800; color: #fff; text-shadow: 0 3px 0 rgba(0,0,0,.4); }
+.paused { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%); text-align: center; color: #fff;
+  font-size: 34px; font-weight: 800; text-shadow: 0 3px 0 rgba(0,0,0,.4); padding: 18px 28px; border-radius: 24px; background: rgba(40,20,80,.6); }
+.paused p { margin: 0 0 6px; }
+.paused .small { font-size: 18px; font-weight: 600; }
 
 /* frozen + slow motion screen tints */
 body.frozen::after, body.slowmo::after { content: ""; position: fixed; inset: 0; pointer-events: none; }

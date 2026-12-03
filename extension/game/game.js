@@ -409,8 +409,10 @@ function frame() {
 
 window.addEventListener('camerabrowser:gesture', ({ detail: e }) => {
   if (e.type === 'cursor' && e.visible && !e.paused) bladeInput(e.x * view.w, e.y * view.h);
-  if (e.type === 'paused') {
-    state.paused = e.paused;
+  // Cursor events carry the pause flag too, so a missed 'paused' event
+  // can never leave the game stuck.
+  if (e.type === 'paused' || e.type === 'cursor') {
+    state.paused = !!e.paused;
     $('paused').hidden = !e.paused;
   }
 });
