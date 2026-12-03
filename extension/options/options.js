@@ -1,5 +1,7 @@
 import { Msg } from '../lib/messages.js';
-import { ACTIONS, GESTURES, loadSettings, saveGesture, saveSettings } from '../lib/settings.js';
+import {
+  ACTIONS, EXTRA_BACKUP_KEYS, GESTURES, SETTING_KEYS, loadSettings, makeBackup, readBackup, saveGesture, saveSettings,
+} from '../lib/settings.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -87,6 +89,36 @@ chrome.storage.onChanged.addListener(async (changes, area) => {
     const settings = await loadSettings();
     const canPause = Object.values(settings.gestures).some((g) => g.enabled && g.action === 'togglePause');
     $('pause-note').hidden = canPause;
+  }
+});
+
+// ---------- backup ----------
+
+const backupStatus = (text) => ($('backup-status').textContent = text);
+
+$('export').addEventListener('click', async () => {
+  const stored = await chrome.storage.local.get([...SETTING_KEYS, ...EXTRA_BACKUP_KEYS]);
+  const { version } = chrome.runtime.getManifest();
+  const blob = new Blob([JSON.stringify(makeBackup(stored, version), null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `camerabrowser-settings-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  backupStatus(`Saved ${a.download} to your downloads.`);
+});
+
+$('import').addEventListener('click', () => $('import-file').click());
+$('import-file').addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    await chrome.storage.local.set(readBackup(await file.text()));
+    render(await loadSettings());
+    backupStatus(`Loaded settings from ${file.name}.`);
+  } catch (err) {
+    backupStatus(err.message);
   }
 });
 

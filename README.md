@@ -66,6 +66,13 @@ npm run setup     # copies the MediaPipe runtime and downloads the models into e
 2. Click **Load unpacked** and pick the `extension/` folder.
 3. Click the CameraBrowser toolbar icon, then **Start camera**. The first time, a tab asks for camera access.
 
+Updating: the manifest has a fixed `key`, so the extension keeps the same ID (and your settings)
+whichever folder you load it from. Remove the old copy and load the new one, or replace the folder's
+files and click the reload icon on `chrome://extensions`. **Settings → Back up settings** also
+saves settings and game prizes to a JSON file you can load again later or on another computer.
+
+While camera control is paused, a badge stays in the top-left corner of every page and game.
+
 Tips: sit about an arm's length from the camera. Look straight at the screen for the
 first second after starting so head tilt can calibrate (or use **Recalibrate head**).
 

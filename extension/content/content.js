@@ -79,6 +79,12 @@
             font: 600 12px/1 system-ui, sans-serif; color: #fff; background: rgba(0,0,0,.75);
             padding: 5px 7px; border-radius: 6px;
           }
+          /* Shown in the top-left corner for as long as camera control is paused. */
+          .pausebadge { position: fixed; left: 12px; top: 12px; display: none; align-items: center; gap: 8px;
+                        font: 600 13px/1.2 system-ui, sans-serif; color: #fff; background: rgba(60,60,60,.88);
+                        padding: 7px 12px 7px 8px; border-radius: 999px; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
+          .pausebadge i { width: 18px; height: 18px; border-radius: 50%; border: 2.5px dashed #fff; box-sizing: border-box;
+                          background: rgba(120,120,120,.6); flex: none; }
           .toast {
             position: fixed; left: 50%; bottom: 32px; transform: translateX(-50%); display: none;
             font: 600 14px/1 system-ui, sans-serif; color: #fff; background: rgba(0,0,0,.8);
@@ -104,13 +110,15 @@
           <div class="arrows"><span class="up">▲</span><span class="down">▼</span></div>
           <div class="label"></div>
         </div>
-        <div class="toast"></div>`;
+        <div class="toast"></div>
+        <div class="pausebadge"><i></i><span>CameraBrowser paused · hold an open palm to resume</span></div>`;
       this.root = root;
       this.cursor = root.querySelector('.cursor');
       this.ring = root.querySelector('.ring circle');
       this.pinchRing = root.querySelector('.pinch');
       this.label = root.querySelector('.label');
       this.toastEl = root.querySelector('.toast');
+      this.pauseBadge = root.querySelector('.pausebadge');
       this.circumference = 2 * Math.PI * 20;
       this.ring.style.strokeDasharray = `${this.circumference}`;
       this.attach();
@@ -123,6 +131,8 @@
 
     render({ x, y, visible, mode, progress, paused, scrollDir, holdAction, pinch = 0 }) {
       this.attach();
+      // Always on while paused, games included, hand in view or not.
+      this.pauseBadge.style.display = paused ? 'flex' : 'none';
       // The game draws its own blade while playing.
       if (window.__cameraBrowserHideCursor) visible = false;
       this.cursor.style.display = visible ? 'block' : 'none';
@@ -147,8 +157,10 @@
       if (label) this.label.textContent = label;
     }
 
+    /** No tracking updates any more (camera stopped): clear everything. */
     hide() {
       this.cursor.style.display = 'none';
+      this.pauseBadge.style.display = 'none';
     }
 
     ripple(x, y, kind = '') {
@@ -313,7 +325,7 @@
   function handle(event) {
     switch (event.type) {
       case 'cursor': {
-        if (event.visible === false && !overlay) return;
+        if (event.visible === false && !event.paused && !overlay) return;
         overlay ??= new CursorOverlay();
         if (event.visible) last = toPx(event.x, event.y);
         overlay.render({ ...event, ...last });

@@ -29,3 +29,4 @@ button { font: inherit; cursor: pointer; }
 button.secondary { padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line); background: transparent; color: var(--fg); margin-top: 6px; }
 button.link { border: 0; background: none; color: var(--accent); padding: 0; margin-left: 6px; }
 @media (max-width: 560px) { .row { grid-template-columns: 1fr 48px; } .row input, .row select { grid-column: 1 / 2; } }
+.buttons { display: flex; gap: 10px; flex-wrap: wrap; }

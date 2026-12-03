@@ -60,6 +60,18 @@
         </select>
       </label>
     </section>
+
+    <section class="card">
+      <h2>Back up settings</h2>
+      <p>Save your settings (and game prizes) to a file, and load them again after installing a new
+         version or on another computer.</p>
+      <div class="buttons">
+        <button id="export" class="secondary">Save settings to a file</button>
+        <button id="import" class="secondary">Load settings from a file</button>
+        <input type="file" id="import-file" accept=".json,application/json" hidden>
+      </div>
+      <p class="note" id="backup-status" role="status"></p>
+    </section>
   </main>
   <script type="module" src="options.js"></script>
 </body>

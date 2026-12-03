@@ -98,3 +98,47 @@ export async function saveGesture(name, patch) {
   gestures[name] = { ...gestures[name], ...patch };
   return saveSettings({ gestures });
 }
+
+/** Other things worth keeping across versions: game progress and prizes. */
+export const EXTRA_BACKUP_KEYS = Object.freeze(['gameProgress', 'carnivalProgress']);
+const BACKUP_APP = 'CameraBrowser';
+
+/**
+ * Builds a settings backup (a plain object, saved as JSON). Includes game
+ * progress so prizes survive too.
+ * @param {object} stored everything read from chrome.storage.local
+ * @param {string} version the extension version that wrote it
+ */
+export function makeBackup(stored, version) {
+  const settings = {};
+  for (const k of SETTING_KEYS) if (k in stored) settings[k] = stored[k];
+  const extra = {};
+  for (const k of EXTRA_BACKUP_KEYS) if (k in stored) extra[k] = stored[k];
+  return { app: BACKUP_APP, version, savedAt: new Date().toISOString(), settings, ...extra };
+}
+
+/**
+ * Validates a backup and returns what to store. Unknown keys are dropped and
+ * missing ones get defaults, so a backup from an older or newer version
+ * still loads.
+ * @param {string} text file contents
+ * @returns {object} keys to pass to chrome.storage.local.set
+ * @throws {Error} with a message fit to show the user
+ */
+export function readBackup(text) {
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error('That file is not a CameraBrowser settings file (not valid JSON).');
+  }
+  if (data?.app !== BACKUP_APP || typeof data.settings !== 'object' || !data.settings) {
+    throw new Error('That file is not a CameraBrowser settings file.');
+  }
+  const settings = normalizeSettings(Object.fromEntries(
+    Object.entries(data.settings).filter(([k]) => SETTING_KEYS.includes(k)),
+  ));
+  const out = { ...settings };
+  for (const k of EXTRA_BACKUP_KEYS) if (data[k] && typeof data[k] === 'object') out[k] = data[k];
+  return out;
+}
