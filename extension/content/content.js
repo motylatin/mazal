@@ -1,0 +1,385 @@
+/**
+ * Content script: draws the camera cursor and performs page actions
+ * (click, scroll, open link in new tab, slice animation before close).
+ *
+ * Content scripts declared in the manifest cannot be ES modules, so this file
+ * is self-contained. Message type strings mirror lib/messages.js.
+ *
+ * The practice page loads this same file as a normal script and sets
+ * `window.__cameraBrowserPractice`, which makes new-tab and close-tab
+ * gestures play their feedback without actually opening or closing tabs.
+ * Every handled gesture is also re-dispatched on `window` as a
+ * `camerabrowser:gesture` CustomEvent so that page can show what happened.
+ */
+(() => {
+  // The service worker may inject this file into a tab that already has it.
+  if (window.__cameraBrowserLoaded) return;
+  window.__cameraBrowserLoaded = true;
+
+  const PAGE_GESTURES = 'page-gestures';
+  const OPEN_IN_NEW_TAB = 'open-in-new-tab';
+  /** Hide the cursor if frames stop arriving (camera off, tab switched). */
+  const STALE_MS = 400;
+  /** How far from the cursor (px) to look for a link or button: fingers are not precise. */
+  const SNAP_RADII = [0, 10, 20, 32];
+  const CLICKABLE =
+    'a[href], button, input, select, textarea, label, summary, [role="button"], [role="link"], ' +
+    '[role="tab"], [role="menuitem"], [role="checkbox"], [onclick], [tabindex]:not([tabindex="-1"])';
+  const SLICE_MS = 520;
+
+  /** Short labels for assigned actions (mirrors ACTIONS in lib/settings.js). */
+  const ACTION_LABELS = {
+    click: 'Click', openInNewTab: 'New tab', closeTab: 'Close tab', togglePause: 'Pause',
+    goBack: 'Back', goForward: 'Forward', reload: 'Reload', nextTab: 'Next tab', prevTab: 'Previous tab',
+    newTab: 'New tab',
+  };
+
+  const isPractice = () => window.__cameraBrowserPractice === true;
+
+  // ---------- overlay ----------
+
+  class CursorOverlay {
+    constructor() {
+      this.host = document.createElement('camera-browser-overlay');
+      // A closed shadow root keeps page CSS out and our CSS in.
+      const root = this.host.attachShadow({ mode: 'closed' });
+      root.innerHTML = `
+        <style>
+          :host { all: initial; position: fixed; inset: 0; pointer-events: none; z-index: 2147483647; }
+          * { pointer-events: none; }
+          .cursor {
+            position: fixed; left: 0; top: 0; width: 28px; height: 28px; margin: -14px 0 0 -14px;
+            border-radius: 50%; box-sizing: border-box; display: none;
+            border: 3px solid #fff; background: rgba(26,115,232,.55);
+            box-shadow: 0 0 0 1.5px rgba(0,0,0,.45), 0 2px 8px rgba(0,0,0,.35);
+            transition: background-color .12s, transform .12s, width .12s, height .12s, margin .12s, border-radius .12s;
+          }
+          .cursor[data-mode="pinch"] { background: rgba(26,115,232,.95); transform: scale(.75); }
+          .cursor[data-mode="pinch-middle"] { background: rgba(147,52,230,.95); transform: scale(.75); }
+          .cursor[data-mode="palm"]  { background: rgba(255,255,255,.6); }
+          .cursor[data-mode="paused"] { background: rgba(120,120,120,.5); border-style: dashed; }
+          .cursor[data-mode="two"] {
+            width: 30px; height: 56px; margin: -28px 0 0 -15px; border-radius: 15px;
+            background: rgba(30,142,62,.85);
+          }
+          .arrows { display: none; position: absolute; inset: 0; flex-direction: column;
+                    align-items: center; justify-content: space-between; padding: 3px 0;
+                    font: 12px/1 system-ui, sans-serif; color: rgba(255,255,255,.45); }
+          .cursor[data-mode="two"] .arrows { display: flex; }
+          .cursor[data-dir="-1"] .up, .cursor[data-dir="1"] .down { color: #fff; transform: scale(1.35); }
+          /* Pinch approach ring: shrinks onto the cursor as thumb and finger close. */
+          .pinch { position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px;
+                   border-radius: 50%; border: 2.5px solid #fff; box-sizing: border-box; display: none;
+                   box-shadow: 0 0 0 1px rgba(0,0,0,.35); }
+          .ring { position: absolute; inset: -9px; width: 46px; height: 46px; transform: rotate(-90deg); }
+          .ring circle { fill: none; stroke: #fff; stroke-width: 4; stroke-linecap: round;
+                         filter: drop-shadow(0 0 1.5px rgba(0,0,0,.7)); }
+          .label {
+            position: absolute; left: 34px; top: 50%; transform: translateY(-50%); white-space: nowrap; display: none;
+            font: 600 12px/1 system-ui, sans-serif; color: #fff; background: rgba(0,0,0,.75);
+            padding: 5px 7px; border-radius: 6px;
+          }
+          /* Shown in the top-left corner for as long as camera control is paused. */
+          .pausebadge { position: fixed; left: 12px; top: 12px; display: none; align-items: center; gap: 8px;
+                        font: 600 13px/1.2 system-ui, sans-serif; color: #fff; background: rgba(60,60,60,.88);
+                        padding: 7px 12px 7px 8px; border-radius: 999px; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
+          .pausebadge i { width: 18px; height: 18px; border-radius: 50%; border: 2.5px dashed #fff; box-sizing: border-box;
+                          background: rgba(120,120,120,.6); flex: none; }
+          .toast {
+            position: fixed; left: 50%; bottom: 32px; transform: translateX(-50%); display: none;
+            font: 600 14px/1 system-ui, sans-serif; color: #fff; background: rgba(0,0,0,.8);
+            padding: 10px 14px; border-radius: 999px;
+          }
+          .ripple {
+            position: fixed; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%;
+            border: 3px solid rgba(26,115,232,.9); animation: ripple .45s ease-out forwards;
+          }
+          .ripple.newtab { border-color: rgba(147,52,230,.9); }
+          @keyframes ripple { from { transform: scale(.3); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
+          .slash { position: fixed; inset: 0; width: 100vw; height: 100vh; overflow: visible; }
+          .slash .blade { fill: none; stroke: #fff; stroke-linecap: round;
+                          filter: drop-shadow(0 0 6px #fff) drop-shadow(0 0 14px #7fd4ff); }
+          .slash .edge { fill: none; stroke: rgba(10,40,90,.55); stroke-linecap: round; }
+          .slash .juice { fill: #ffb020; stroke: rgba(120,60,0,.4); stroke-width: 1; }
+          .flash { position: fixed; inset: 0; background: #fff; opacity: 0; animation: flash .25s ease-out; }
+          @keyframes flash { 0% { opacity: .55; } 100% { opacity: 0; } }
+        </style>
+        <div class="cursor">
+          <div class="pinch"></div>
+          <svg class="ring" viewBox="0 0 46 46"><circle cx="23" cy="23" r="20"/></svg>
+          <div class="arrows"><span class="up">▲</span><span class="down">▼</span></div>
+          <div class="label"></div>
+        </div>
+        <div class="toast"></div>
+        <div class="pausebadge"><i></i><span>CameraBrowser paused · hold an open palm to resume</span></div>`;
+      this.root = root;
+      this.cursor = root.querySelector('.cursor');
+      this.ring = root.querySelector('.ring circle');
+      this.pinchRing = root.querySelector('.pinch');
+      this.label = root.querySelector('.label');
+      this.toastEl = root.querySelector('.toast');
+      this.pauseBadge = root.querySelector('.pausebadge');
+      this.circumference = 2 * Math.PI * 20;
+      this.ring.style.strokeDasharray = `${this.circumference}`;
+      this.attach();
+    }
+
+    /** Pages that rewrite <html> (some SPAs) can drop our node; put it back. */
+    attach() {
+      if (!this.host.isConnected) document.documentElement.appendChild(this.host);
+    }
+
+    render({ x, y, visible, mode, progress, paused, scrollDir, holdAction, pinch = 0 }) {
+      this.attach();
+      // Always on while paused, games included, hand in view or not.
+      this.pauseBadge.style.display = paused ? 'flex' : 'none';
+      // The game draws its own blade while playing.
+      if (window.__cameraBrowserHideCursor) visible = false;
+      this.cursor.style.display = visible ? 'block' : 'none';
+      if (!visible) return;
+      this.cursor.style.left = `${x}px`;
+      this.cursor.style.top = `${y}px`;
+      this.cursor.dataset.mode = mode;
+      this.cursor.dataset.dir = String(scrollDir ?? 0);
+      this.ring.style.strokeDashoffset = `${this.circumference * (1 - progress)}`;
+      this.ring.style.display = progress > 0 ? '' : 'none';
+      const approaching = pinch > 0.05 && (mode === 'point' || mode === 'none' || mode === 'fist');
+      this.pinchRing.style.display = approaching ? 'block' : 'none';
+      if (approaching) {
+        this.pinchRing.style.transform = `scale(${(2.2 - 1.2 * pinch).toFixed(3)})`;
+        this.pinchRing.style.opacity = String(Math.min(1, 0.25 + pinch));
+      }
+      let label = mode === 'two' ? 'Scroll' : null;
+      if (holdAction && progress > 0.15) {
+        label = holdAction === 'togglePause' && paused ? 'Resume' : ACTION_LABELS[holdAction];
+      }
+      this.label.style.display = label ? 'block' : 'none';
+      if (label) this.label.textContent = label;
+    }
+
+    /** No tracking updates any more (camera stopped): clear everything. */
+    hide() {
+      this.cursor.style.display = 'none';
+      this.pauseBadge.style.display = 'none';
+    }
+
+    ripple(x, y, kind = '') {
+      const el = document.createElement('div');
+      el.className = `ripple ${kind}`;
+      el.style.left = `${x}px`;
+      el.style.top = `${y}px`;
+      this.root.appendChild(el);
+      el.addEventListener('animationend', () => el.remove());
+    }
+
+    toast(text) {
+      this.toastEl.textContent = text;
+      this.toastEl.style.display = 'block';
+      clearTimeout(this.toastTimer);
+      this.toastTimer = setTimeout(() => (this.toastEl.style.display = 'none'), 1500);
+    }
+
+    /**
+     * Blade swipe across the screen at height `y`, a splash of juice, then
+     * the page drops away. Resolves when the animation is done.
+     */
+    slice(y) {
+      this.attach();
+      const w = window.innerWidth;
+      const svgNs = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(svgNs, 'svg');
+      svg.setAttribute('class', 'slash');
+      const tilt = Math.min(60, w * 0.04);
+      const d = `M ${-20} ${y + tilt} Q ${w / 2} ${y - 6} ${w + 20} ${y - tilt}`;
+      const len = w + 80;
+      // A dark edge under a glowing core keeps the blade visible on both
+      // light and dark pages.
+      for (const [cls, width] of [['edge', 16], ['blade', 9]]) {
+        const path = document.createElementNS(svgNs, 'path');
+        path.setAttribute('class', cls);
+        path.setAttribute('d', d);
+        svg.appendChild(path);
+        path.animate(
+          [
+            { strokeDasharray: `${len}`, strokeDashoffset: `${len}`, strokeWidth: 2 },
+            { strokeDashoffset: '0', strokeWidth: width, offset: 0.55 },
+            { strokeDashoffset: '0', strokeWidth: 0 },
+          ],
+          { duration: 320, easing: 'ease-out', fill: 'forwards' },
+        );
+      }
+      for (let i = 0; i < 14; i++) {
+        const drop = document.createElementNS(svgNs, 'circle');
+        drop.setAttribute('class', 'juice');
+        const cx = (w * (i + 0.5)) / 14;
+        drop.setAttribute('cx', `${cx}`);
+        drop.setAttribute('cy', `${y + tilt * (1 - (2 * cx) / w)}`);
+        drop.setAttribute('r', `${3 + Math.random() * 4}`);
+        svg.appendChild(drop);
+        const dx = (Math.random() - 0.5) * 80;
+        const dy = (Math.random() - 0.3) * 120;
+        drop.animate(
+          [{ transform: 'translate(0,0)', opacity: 0 }, { opacity: 1, offset: 0.3 }, { transform: `translate(${dx}px,${dy}px)`, opacity: 0 }],
+          { duration: 450, delay: 60 + i * 12, easing: 'ease-out', fill: 'forwards' },
+        );
+      }
+      const flash = document.createElement('div');
+      flash.className = 'flash';
+      this.root.append(svg, flash);
+
+      // The page itself splits: top half lifts and tips one way, the whole
+      // page falls away and fades.
+      const html = document.documentElement;
+      const page = html.animate(
+        [
+          { transform: 'none', opacity: 1, transformOrigin: `50% ${y}px` },
+          { transform: 'none', opacity: 1, transformOrigin: `50% ${y}px`, offset: 0.4 },
+          { transform: 'translateY(40vh) rotate(-6deg) scale(.92)', opacity: 0, transformOrigin: `50% ${y}px` },
+        ],
+        { duration: SLICE_MS, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'forwards' },
+      );
+      return page.finished.then(() => {
+        if (isPractice()) {
+          // Practising: put everything back instead of closing.
+          setTimeout(() => {
+            page.cancel();
+            svg.remove();
+            flash.remove();
+          }, 250);
+        }
+      });
+    }
+  }
+
+  // ---------- page actions ----------
+
+  const toPx = (fx, fy) => ({ x: fx * window.innerWidth, y: fy * window.innerHeight });
+
+  /**
+   * Finds the nearest element matching `selector` around (x, y), so a cursor
+   * that lands a few pixels off a link still hits it.
+   * @returns {{el: Element, x: number, y: number}|null}
+   */
+  function findTarget(x, y, selector) {
+    for (const r of SNAP_RADII) {
+      const steps = r === 0 ? 1 : 8;
+      for (let i = 0; i < steps; i++) {
+        const a = (i / steps) * 2 * Math.PI;
+        const px = x + r * Math.cos(a);
+        const py = y + r * Math.sin(a);
+        const el = document.elementFromPoint(px, py)?.closest(selector);
+        if (el) return { el, x: px, y: py };
+      }
+    }
+    return null;
+  }
+
+  function isScrollable(el) {
+    const style = getComputedStyle(el);
+    return /(auto|scroll|overlay)/.test(style.overflowY) && el.scrollHeight > el.clientHeight + 1;
+  }
+
+  /** Scrolls the innermost scrollable box under the cursor, else the page. */
+  function scrollAt(x, y, dyPx) {
+    for (let el = document.elementFromPoint(x, y); el && el !== document.body; el = el.parentElement) {
+      if (el !== document.documentElement && isScrollable(el)) {
+        const before = el.scrollTop;
+        el.scrollTop += dyPx;
+        if (el.scrollTop !== before) return; // at its end: let the page scroll instead
+      }
+    }
+    window.scrollBy({ top: dyPx, behavior: 'instant' });
+  }
+
+  /**
+   * Synthetic events are not "trusted", so a few sites ignore them. el.click()
+   * still runs the browser's default action, which is what makes links,
+   * buttons and checkboxes work.
+   * @returns {Element|null} what was clicked
+   */
+  function clickAt(x, y) {
+    const hit = findTarget(x, y, CLICKABLE);
+    const el = hit?.el ?? document.elementFromPoint(x, y);
+    if (!el) return null;
+    const cx = hit?.x ?? x;
+    const cy = hit?.y ?? y;
+    const init = { bubbles: true, cancelable: true, composed: true, clientX: cx, clientY: cy, view: window };
+    el.dispatchEvent(new PointerEvent('pointerdown', { ...init, pointerType: 'mouse', isPrimary: true }));
+    el.dispatchEvent(new MouseEvent('mousedown', init));
+    el.dispatchEvent(new PointerEvent('pointerup', { ...init, pointerType: 'mouse', isPrimary: true }));
+    el.dispatchEvent(new MouseEvent('mouseup', init));
+    if (el.matches('input, textarea, select, [contenteditable=""], [contenteditable="true"]')) el.focus();
+    el.click();
+    return el;
+  }
+
+  // ---------- message handling ----------
+
+  let overlay = null;
+  let last = { x: 0, y: 0 };
+  let staleTimer = null;
+
+  const report = (detail) => window.dispatchEvent(new CustomEvent('camerabrowser:gesture', { detail }));
+
+  /** @returns {Promise<void>|undefined} a promise for actions the sender waits on */
+  function handle(event) {
+    switch (event.type) {
+      case 'cursor': {
+        if (event.visible === false && !event.paused && !overlay) return;
+        overlay ??= new CursorOverlay();
+        if (event.visible) last = toPx(event.x, event.y);
+        overlay.render({ ...event, ...last });
+        report(event);
+        clearTimeout(staleTimer);
+        staleTimer = setTimeout(() => overlay.hide(), STALE_MS);
+        break;
+      }
+      case 'click': {
+        const p = toPx(event.x, event.y);
+        overlay?.ripple(p.x, p.y);
+        report({ ...event, target: clickAt(p.x, p.y) });
+        return;
+      }
+      case 'openInNewTab': {
+        const p = toPx(event.x, event.y);
+        const link = findTarget(p.x, p.y, 'a[href]')?.el ?? null;
+        if (link) {
+          overlay?.ripple(p.x, p.y, 'newtab');
+          if (!isPractice()) chrome.runtime.sendMessage({ type: OPEN_IN_NEW_TAB, url: link.href });
+          overlay?.toast('Opened in new tab');
+        } else {
+          overlay?.toast('No link under the cursor');
+        }
+        report({ ...event, link });
+        return;
+      }
+      case 'scroll':
+        scrollAt(last.x, last.y, event.dy * window.innerHeight);
+        break;
+      case 'paused':
+        overlay?.toast(event.paused ? 'Camera control paused (hold open palm to resume)' : 'Camera control on');
+        break;
+      case 'slice': {
+        overlay ??= new CursorOverlay();
+        report(event);
+        if (window.__cameraBrowserNoSliceAnimation) return undefined;
+        return overlay.slice(toPx(0, event.y).y);
+      }
+      default:
+        // Tab-level actions only reach a page when it is the practice page.
+        if (ACTION_LABELS[event.type]) overlay?.toast(`${ACTION_LABELS[event.type]} (practice: nothing happens)`);
+    }
+    if (event.type !== 'cursor') report(event);
+  }
+
+  chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+    if (msg.type !== PAGE_GESTURES) return false;
+    // Extension pages get these by broadcast; only the addressed tab reacts.
+    const ownTab = window.__cameraBrowserTabId;
+    if (msg.tabId != null && ownTab != null && msg.tabId !== ownTab) return false;
+    const pending = msg.events.map(handle).filter(Boolean);
+    if (!pending.length) return false;
+    Promise.all(pending).then(() => sendResponse({ done: true }));
+    return true; // keep the channel open until the animation ends
+  });
+})();

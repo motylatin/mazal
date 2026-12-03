@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>CameraBrowser</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <h1>CameraBrowser</h1>
+    <span id="status" class="status">Off</span>
+  </header>
+  <p id="perf" class="perf" hidden></p>
+  <p id="error" class="error" hidden></p>
+
+  <div class="row">
+    <button id="toggle" class="primary">Start camera</button>
+    <button id="pause" disabled>Pause</button>
+  </div>
+
+  <section>
+    <h2>Your gestures</h2>
+    <dl id="gesture-list"></dl>
+    <dl><dt>☝️ Index finger up</dt><dd>Move the cursor</dd></dl>
+  </section>
+
+  <section class="links">
+    <button id="practice" class="link">Practice page</button>
+    <button id="game" class="link">Games</button>
+    <button id="options" class="link">Settings</button>
+    <button id="recalibrate" class="link" disabled>Recalibrate head</button>
+  </section>
+  <p class="hint">Shortcut: Alt+Shift+C starts or stops the camera.</p>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

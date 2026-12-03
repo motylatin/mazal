@@ -1,0 +1,119 @@
+/**
+ * Tuning constants for gesture recognition.
+ *
+ * Every value marked GUESS was picked without testing on a real webcam and
+ * will probably need adjusting once someone tries it. They live in one place
+ * so tuning never means touching the recognition logic.
+ */
+export const CONFIG = Object.freeze({
+  /**
+   * How often to check for a new camera frame when none is ready. Frames are
+   * processed as soon as they arrive (the camera sets the rate, ~30 fps);
+   * the old fixed 33 ms timer added up to a frame of waiting before each one.
+   */
+  pollMs: 4,
+  /** Run face tracking every Nth frame; head tilt changes slowly. */
+  faceEveryNFrames: 2,
+
+  pointer: {
+    // The pointing area's size and pinning are user settings (lib/settings.js).
+    /** One-euro filter: lower minCutoff = smoother but laggier when still; higher beta = less lag when moving fast. */
+    minCutoff: 1.2,
+    beta: 4,
+  },
+
+  pose: {
+    /** Frames a new pose must persist before it counts (flicker filter). */
+    stableFrames: 3,
+    /** The same tap gesture cannot fire again within this many ms (double-fire guard). */
+    triggerCooldownMs: 300,
+  },
+
+  /**
+   * Pinch (click / new tab) detection, see gestures/pinch-detector.js.
+   * Ratios are thumb-to-fingertip gap divided by hand size (wrist to middle
+   * knuckle), measured in 3D world landmarks.
+   */
+  pinch: {
+    /** GUESS: fingers count as touching below this gap. */
+    on: 0.3,
+    /** GUESS: and as released only above this one (hysteresis). */
+    off: 0.45,
+    /** GUESS: the cursor's pinch ring starts to show below this gap. */
+    approach: 0.8,
+    /** Frames the touch must last before it clicks (~65 ms). */
+    stableFrames: 2,
+    /** Frames the fingers must stay apart before the pinch counts as released. */
+    releaseFrames: 2,
+    /**
+     * When the thumb is near both the index and middle fingertips, the closer
+     * one must be clearly closer (ratio below this) or it counts as neither,
+     * so a sloppy tap does not click when you meant "new tab" or vice versa.
+     */
+    separation: 0.75,
+    /**
+     * The click lands where the cursor was when the fingers started closing,
+     * if that was at most this long ago (closing a pinch tugs the hand).
+     */
+    rewindMs: 500,
+    /** Fallback rewind when the approach was not seen (a very fast pinch). */
+    minRewindMs: 120,
+  },
+
+  palm: {
+    /** GUESS: open palm held this long toggles pause. */
+    holdMs: 1000,
+    /** The hold restarts if the palm moves more than this (frame fraction), so a slice never pauses. */
+    stillness: 0.06,
+  },
+
+  scroll: {
+    /**
+     * GUESS: two-finger scroll works like a joystick. Where the hand is when
+     * the two fingers go up is the centre; moving it down keeps scrolling
+     * down, moving it up keeps scrolling up, at a speed that grows with the
+     * distance from the centre.
+     */
+    deadZone: 0.04,
+    /** Viewport heights per second, per frame-height past the dead zone (at speed setting 3). */
+    gain: 4,
+    /** Cap in viewport heights per second (at speed setting 3). */
+    maxSpeed: 1.5,
+    /** Speed multiplier by scroll speed setting (1..5). */
+    speedBySetting: [0.35, 0.6, 1, 1.5, 2.2],
+  },
+
+  slice: {
+    /** The swipe must happen within this many ms. */
+    maxMs: 500,
+    /** Tracking lost for up to this long mid-swipe (motion blur) does not break the swipe. */
+    maxGapMs: 300,
+    /** Ignore further slices for this long after one fires. */
+    cooldownMs: 2000,
+    /**
+     * Thresholds by the slice sensitivity setting, 1 (strict) .. 5 (easy).
+     * minDx: horizontal travel, fraction of frame width; minOpenShare: share
+     * of frames where the hand must read open (fingers blur at speed);
+     * maxSlope: max |dy| / dx. Version 4 used level 4, which was too easy
+     * to set off by accident; the default is now 2.
+     */
+    levels: [
+      { minDx: 0.4, minOpenShare: 0.6, maxSlope: 0.6 },
+      { minDx: 0.32, minOpenShare: 0.5, maxSlope: 0.7 },
+      { minDx: 0.26, minOpenShare: 0.4, maxSlope: 0.8 },
+      { minDx: 0.2, minOpenShare: 0.3, maxSlope: 1.0 },
+      { minDx: 0.16, minOpenShare: 0.25, maxSlope: 1.1 },
+    ],
+  },
+
+  head: {
+    /** Degrees of pitch around the calibrated neutral that do nothing. */
+    deadZoneDeg: 8,
+    /** GUESS: scroll speed in viewport heights per second, per degree past the dead zone. */
+    speedPerDeg: 0.06,
+    /** Cap so a big nod does not fling the page. */
+    maxSpeed: 1.2,
+    /** How long the head is averaged to find "neutral" after start or recalibrate. */
+    calibrationMs: 1000,
+  },
+});

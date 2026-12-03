@@ -1,0 +1,32 @@
+:root {
+  color-scheme: light dark;
+  --fg: #1f1f1f; --muted: #5f6368; --bg: #f6f7f9; --card: #fff; --line: #e3e3e3; --accent: #1a73e8; --accent-fg: #fff;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --fg: #e8eaed; --muted: #9aa0a6; --bg: #17181a; --card: #222326; --line: #3c4043; --accent: #8ab4f8; --accent-fg: #17181a; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.5 system-ui, sans-serif; color: var(--fg); background: var(--bg); }
+main { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; display: grid; gap: 16px; }
+h1 { margin: 0; font-size: 24px; }
+h2 { margin: 0 0 4px; font-size: 18px; }
+.sub, .card > p { color: var(--muted); margin: 4px 0 12px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; }
+.note { font-size: 13px; color: var(--muted); }
+.gestures { width: 100%; border-collapse: collapse; }
+.gestures th { text-align: left; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; padding: 6px 8px; }
+.gestures td { padding: 8px; border-top: 1px solid var(--line); }
+.gestures td:first-child { width: 44px; }
+.gestures tr.off td:not(:first-child) { opacity: .45; }
+.gestures .fixed { color: var(--muted); }
+select { font: inherit; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--card); color: var(--fg); }
+input[type="checkbox"], input[type="range"] { accent-color: var(--accent); }
+.row { display: grid; grid-template-columns: 180px 1fr 48px; align-items: center; gap: 12px; margin: 8px 0; }
+.row select { grid-column: 2 / 4; justify-self: start; }
+output { font-variant-numeric: tabular-nums; color: var(--muted); text-align: right; }
+.check { display: flex; align-items: center; gap: 8px; margin: 10px 0 4px; }
+button { font: inherit; cursor: pointer; }
+button.secondary { padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line); background: transparent; color: var(--fg); margin-top: 6px; }
+button.link { border: 0; background: none; color: var(--accent); padding: 0; margin-left: 6px; }
+@media (max-width: 560px) { .row { grid-template-columns: 1fr 48px; } .row input, .row select { grid-column: 1 / 2; } }
+.buttons { display: flex; gap: 10px; flex-wrap: wrap; }
