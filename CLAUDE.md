@@ -1,0 +1,66 @@
+# CLAUDE.md
+
+Guidance for Claude (and other contributors) working in this repository.
+
+## What this is
+
+CameraBrowser: a Chrome / Edge Manifest V3 extension for browsing the web with a webcam
+(hand and head gestures via MediaPipe tasks-vision), plus a practice page and two games.
+See README.md for features and architecture.
+
+## Commands
+
+```sh
+npm install
+npm run setup   # vendors MediaPipe wasm + models and three.js into extension/vendor/ (gitignored)
+npm test        # node:test unit tests: node --test "test/*.test.js"
+```
+
+There is no build step: `extension/` is loaded unpacked as-is.
+
+## Layout
+
+- `extension/manifest.json`: MV3 manifest. Keep the `key` field: it pins the extension ID so
+  users keep their settings across versions. Bump `version` with each user-facing change.
+- `extension/background.js`: service worker. Offscreen lifecycle, tab actions, event routing.
+- `extension/offscreen/`: camera + tracking loop (offscreen documents get no animation
+  frames, so the loop uses `setTimeout`).
+- `extension/lib/`: `config.js` (all tuning values), `settings.js` (user settings, defaults,
+  backup), `tracker.js` (MediaPipe wrapper), `messages.js`, `gestures/` (pure gesture logic).
+- `extension/content/content.js`: cursor overlay and page actions. Plain script (not a
+  module), also loaded by extension pages.
+- `extension/practice/`, `extension/options/`, `extension/popup/`, `extension/games/`
+  (game list), `extension/game/` (Prism Slash), `extension/carnival/` (Carnival Pop!).
+- `test/`: unit tests; `test/fake-hand.js` builds synthetic hand landmarks.
+
+## Conventions
+
+- **No remote code.** MV3 CSP is `script-src 'self' 'wasm-unsafe-eval'`. Every script, model
+  and library is vendored into `extension/vendor/` by `scripts/fetch-assets.mjs`; pin exact
+  versions in `package.json`.
+- **Gesture logic stays pure.** Anything in `extension/lib/gestures/` must not touch browser
+  APIs, so it can be unit tested in Node. Add or update tests with every behaviour change.
+- **Tuning values go in `config.js`**, never inline. Mark untested values `GUESS`.
+- **New settings** go in `DEFAULT_SETTINGS` in `lib/settings.js`; `normalizeSettings` fills
+  defaults so older stored settings keep working.
+- **Games are original.** Use procedural / self-made assets and generated sounds; no copied
+  game names, characters or art.
+- Match the existing style: ES modules, small focused classes, JSDoc on public APIs, comments
+  that explain *why*. Apply SOLID where it adds clarity, not ceremony.
+- Extension pages (practice, games) set `window.__cameraBrowserPractice = true` so tab actions
+  are only shown, not performed, and `window.__cameraBrowserTabId` so broadcast events are
+  filtered to their own tab.
+
+## Testing in a browser
+
+Playwright's bundled Chromium can load the extension with
+`--disable-extensions-except=<path> --load-extension=<path>`, and a fake camera with
+`--use-fake-device-for-media-stream --use-file-for-fake-video-capture=<file.y4m>`
+(an absolute path). Real-webcam feel cannot be tested this way; say so when reporting.
+
+## Workflow with the owner
+
+- The owner tests by loading a zip of `extension/` (with `vendor/` included) unpacked in
+  Chrome before changes are pushed.
+- Ask before pushing or opening / merging a pull request.
+- Keep explanations brief; lead with the result.
