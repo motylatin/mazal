@@ -1,0 +1,14 @@
+{
+  "name": "camera-browser",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Browse the web with your webcam: hand and head gestures to scroll, click, open and close tabs.",
+  "type": "module",
+  "scripts": {
+    "setup": "node scripts/fetch-assets.mjs",
+    "test": "node --test \"test/*.test.js\""
+  },
+  "devDependencies": {
+    "@mediapipe/tasks-vision": "1.2.3"
+  }
+}

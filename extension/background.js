@@ -1,0 +1,177 @@
+import { DEFAULT_SETTINGS, Msg, Target } from './lib/messages.js';
+
+/**
+ * Service worker: owns the offscreen document (where the camera runs),
+ * routes gesture events to the active tab, and performs tab actions that
+ * pages cannot do themselves (open a background tab, close a tab).
+ *
+ * Why an offscreen document: MV3 service workers have no DOM, so they cannot
+ * hold a camera stream or run WebGL. Running the camera inside each web page
+ * instead would ask every site for camera permission and restart tracking
+ * on every navigation.
+ */
+
+const OFFSCREEN_URL = 'offscreen/offscreen.html';
+
+// ---------- offscreen lifecycle ----------
+
+async function hasOffscreen() {
+  const contexts = await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] });
+  return contexts.length > 0;
+}
+
+async function startCamera() {
+  if (await hasOffscreen()) return;
+  await setStatus({ state: 'loading', paused: false });
+  await chrome.offscreen.createDocument({
+    url: OFFSCREEN_URL,
+    reasons: ['USER_MEDIA'],
+    justification: 'Reads the webcam to recognise hand and head gestures.',
+  });
+}
+
+async function stopCamera() {
+  if (await hasOffscreen()) await chrome.offscreen.closeDocument();
+  await setStatus({ state: 'off', paused: false });
+  await broadcastToActiveTab([{ type: 'cursor', visible: false }]);
+}
+
+async function toggleCamera() {
+  if (await hasOffscreen()) await stopCamera();
+  else await startCamera();
+}
+
+function sendToOffscreen(type, extra = {}) {
+  return chrome.runtime.sendMessage({ target: Target.OFFSCREEN, type, ...extra }).catch(() => {});
+}
+
+// ---------- status (read by the popup) ----------
+
+async function setStatus(patch) {
+  const { status = {} } = await chrome.storage.session.get('status');
+  const next = { ...status, ...patch };
+  await chrome.storage.session.set({ status: next });
+  updateBadge(next);
+}
+
+function updateBadge({ state, paused }) {
+  const text = state === 'running' ? (paused ? '❚❚' : 'ON') : state === 'error' ? '!' : '';
+  chrome.action.setBadgeText({ text });
+  chrome.action.setBadgeBackgroundColor({ color: paused ? '#8a6d00' : state === 'error' ? '#b3261e' : '#1a7f37' });
+}
+
+// ---------- routing gestures to the page ----------
+
+/** Tabs we already tried to inject into, so a restricted page is not retried 30x a second. */
+const injectAttempted = new Set();
+
+async function activeTab() {
+  const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  return tab;
+}
+
+async function broadcastToActiveTab(events) {
+  const tab = await activeTab();
+  if (!tab?.id) return;
+  try {
+    await chrome.tabs.sendMessage(tab.id, { type: Msg.PAGE_GESTURES, events });
+  } catch {
+    // No content script: either a restricted page (chrome://, Web Store) or a
+    // tab that was open before the extension was installed. Inject once.
+    if (injectAttempted.has(tab.id)) return;
+    injectAttempted.add(tab.id);
+    chrome.scripting
+      .executeScript({ target: { tabId: tab.id }, files: ['content/content.js'] })
+      .catch(() => {});
+  }
+}
+
+async function handleGestures(events) {
+  const forPage = [];
+  for (const e of events) {
+    if (e.type === 'closeTab') {
+      const tab = await activeTab();
+      if (tab?.id) chrome.tabs.remove(tab.id);
+    } else if (e.type === 'paused') {
+      await setStatus({ paused: e.paused });
+      forPage.push(e);
+    } else {
+      forPage.push(e);
+    }
+  }
+  if (forPage.length) await broadcastToActiveTab(forPage);
+}
+
+async function openInNewTab(url, sender) {
+  const opener = sender.tab;
+  // GUESS: opens in the background, like a middle-click, so reading can
+  // continue on the current page.
+  await chrome.tabs.create({
+    url,
+    active: false,
+    index: opener ? opener.index + 1 : undefined,
+    openerTabId: opener?.id,
+  });
+}
+
+async function getSettings() {
+  const stored = await chrome.storage.local.get(Object.keys(DEFAULT_SETTINGS));
+  return { ...DEFAULT_SETTINGS, ...stored };
+}
+
+// ---------- listeners ----------
+
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (msg.target === Target.OFFSCREEN) return false;
+
+  switch (msg.type) {
+    case Msg.GESTURES:
+      handleGestures(msg.events);
+      return false;
+    case Msg.STATUS:
+      setStatus(msg.status).then(() => {
+        if (msg.status.state === 'needs-permission') {
+          chrome.offscreen.closeDocument().catch(() => {});
+          chrome.tabs.create({ url: 'permission/permission.html' });
+        }
+      });
+      return false;
+    case Msg.GET_SETTINGS:
+      getSettings().then(sendResponse);
+      return true; // async response
+    case Msg.OPEN_IN_NEW_TAB:
+      openInNewTab(msg.url, sender);
+      return false;
+    case Msg.START:
+      startCamera().then(() => sendResponse({ ok: true }));
+      return true;
+    case Msg.STOP:
+      stopCamera().then(() => sendResponse({ ok: true }));
+      return true;
+    case Msg.TOGGLE_PAUSE:
+    case Msg.RECALIBRATE:
+      sendToOffscreen(msg.type);
+      return false;
+    default:
+      return false;
+  }
+});
+
+chrome.storage.onChanged.addListener(async (changes, area) => {
+  if (area !== 'local') return;
+  if (Object.keys(changes).some((k) => k in DEFAULT_SETTINGS)) {
+    sendToOffscreen(Msg.SETTINGS, { settings: await getSettings() });
+  }
+});
+
+chrome.commands.onCommand.addListener((command) => {
+  if (command === 'toggle-camera') toggleCamera();
+});
+
+chrome.tabs.onRemoved.addListener((tabId) => injectAttempted.delete(tabId));
+chrome.tabs.onUpdated.addListener((tabId, info) => {
+  if (info.status === 'loading') injectAttempted.delete(tabId);
+});
+
+chrome.runtime.onStartup.addListener(() => setStatus({ state: 'off', paused: false }));
+chrome.runtime.onInstalled.addListener(() => setStatus({ state: 'off', paused: false }));
