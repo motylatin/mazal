@@ -16,6 +16,11 @@ no video leaves your computer.
 | ✋ Hold open palm still (1 s) | Pause / resume camera control |
 | 🔪 Quick flat-hand slice from your left to your right | Close the current tab (with a slice animation) |
 
+Pointing works like an air mouse: only a small box of the camera picture (the "zone") maps to
+the screen. Pushing past its edge drags the box along while the cursor stays at the screen edge,
+so you can bring your hand back to a comfortable spot at any time. Taking your hand away and
+back keeps the cursor where it was. The practice page shows the camera with the zone drawn on it.
+
 Clicks and new-tab taps snap to a link or button within ~30 px of the cursor.
 Cursor sensitivity and scroll speed are sliders in the popup. The popup also opens a
 **practice page** where you can try every gesture without opening or closing tabs.
@@ -32,8 +37,7 @@ npm run setup     # copies the MediaPipe runtime and downloads the models into e
 2. Click **Load unpacked** and pick the `extension/` folder.
 3. Click the CameraBrowser toolbar icon, then **Start camera**. The first time, a tab asks for camera access.
 
-Tips: sit about an arm's length from the camera, with your hand in the middle of the frame;
-the middle ~64% of the frame maps to the whole screen. Look straight at the screen for the
+Tips: sit about an arm's length from the camera. Look straight at the screen for the
 first second after starting so head tilt can calibrate (or use **Recalibrate head**).
 
 ## How it works

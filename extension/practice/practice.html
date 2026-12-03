@@ -36,6 +36,26 @@
       </div>
     </section>
 
+    <section class="card zone-card">
+      <div class="preview" id="preview">
+        <video id="camera" muted playsinline></video>
+        <svg id="zone-overlay" viewBox="0 0 1 1" preserveAspectRatio="none">
+          <rect id="zone" x="0" y="0" width="0" height="0"></rect>
+          <circle id="hand" cx="-1" cy="-1" r="0.012"></circle>
+        </svg>
+        <p class="preview-note" id="preview-note">Starting camera preview…</p>
+      </div>
+      <div>
+        <h2>Your pointing zone</h2>
+        <p>Only the blue box maps to the screen, so small hand movements reach every corner.
+           When your hand pushes past an edge, the box slides with it (it turns orange) and the cursor
+           stays at the edge of the screen. Bring your hand back toward the middle any time and keep going,
+           like lifting a mouse.</p>
+        <p>Take your hand out of view and put it back anywhere: the cursor continues from where it was.
+           The sensitivity slider changes the size of the box.</p>
+      </div>
+    </section>
+
     <section class="card">
       <h2>1. Click</h2>
       <p>Point at a target, then tap thumb and index finger together.</p>

@@ -13,11 +13,18 @@ export const CONFIG = Object.freeze({
 
   pointer: {
     /**
-     * Cursor gain by sensitivity setting (1..5): how many times the hand's
-     * movement is magnified. Higher = less hand travel to cross the screen.
-     * The first try (gain ~1.6) needed too much movement; default is now 2.5.
+     * Air-mouse zone: only this part of the camera picture maps to the
+     * screen, and it slides along when the hand pushes past its edge.
+     * Width (fraction of frame width) by sensitivity setting 1..5:
+     * smaller zone = less hand travel to cross the screen.
      */
-    gainBySensitivity: [1.6, 2.0, 2.5, 3.0, 3.6],
+    zoneWidthBySensitivity: [0.5, 0.4, 0.32, 0.26, 0.2],
+    /**
+     * GUESS: zone height = width x this, in frame-height units. 0.75 would
+     * give equal sensitivity both ways for a 4:3 camera and a 16:9 screen;
+     * lower means less raising of the hand to reach the top of the page.
+     */
+    zoneHeightRatio: 0.6,
     /** One-euro filter: lower minCutoff = smoother but laggier when still; higher beta = less lag when moving fast. */
     minCutoff: 1.2,
     beta: 4,

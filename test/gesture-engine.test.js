@@ -152,3 +152,22 @@ test('head tilt scrolls after calibration, respects reverse, and stops when a ha
   assert.ok(tilt(true) < 0);
   assert.equal(tilt(false, SHAPES.point), 0);
 });
+
+test('air mouse: a hand that comes back somewhere else picks the cursor up where it was', () => {
+  const { engine, state } = setup();
+  run(engine, state, SHAPES.point, 300);
+  run(engine, state, SHAPES.point, 800, { dx: -0.06 }); // move right
+  const before = { ...engine.cursor };
+  run(engine, state, null, 300);                         // hand leaves
+  run(engine, state, SHAPES.point, 300, { dx: 0.15 });   // returns far to the left
+  assert.ok(Math.abs(engine.cursor.x - before.x) < 0.02, `${engine.cursor.x} vs ${before.x}`);
+});
+
+test('releasing a pinch does not make the cursor jump', () => {
+  const { engine, state } = setup();
+  run(engine, state, SHAPES.point, 600);
+  const before = { ...engine.cursor };
+  run(engine, state, SHAPES.pinch, 300, { dy: 0.05 }); // hand drifts while pinching
+  run(engine, state, SHAPES.point, 400, { dy: 0.05 });
+  assert.ok(Math.abs(engine.cursor.y - before.y) < 0.03, `${engine.cursor.y} vs ${before.y}`);
+});

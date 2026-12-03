@@ -295,6 +295,7 @@
         overlay ??= new CursorOverlay();
         if (event.visible) last = toPx(event.x, event.y);
         overlay.render({ ...event, ...last });
+        report(event);
         clearTimeout(staleTimer);
         staleTimer = setTimeout(() => overlay.hide(), STALE_MS);
         break;

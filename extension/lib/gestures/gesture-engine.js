@@ -1,6 +1,7 @@
 import { OneEuroFilter } from '../one-euro-filter.js';
 import { classifyPose, isOpenHand, measureHand, Pose } from './hand-pose.js';
 import { HeadTiltScroller } from './head-tilt.js';
+import { PointerZone } from './pointer-zone.js';
 import { SliceDetector } from './slice-detector.js';
 
 /**
@@ -9,7 +10,9 @@ import { SliceDetector } from './slice-detector.js';
  * needs to know the page size.
  *
  * @typedef {{type:'cursor', x:number, y:number, visible:boolean, mode:string,
- *   progress:number, paused:boolean, scrollDir:-1|0|1}} CursorEvent
+ *   progress:number, paused:boolean, scrollDir:-1|0|1,
+ *   zone:{x:number,y:number,w:number,h:number}|null, hand:{x:number,y:number}|null}} CursorEvent
+ *   (`zone` and `hand` are camera-frame fractions, mirrored, for drawing a preview.)
  * @typedef {{type:'click'|'openInNewTab', x:number, y:number}} PointEvent
  * @typedef {{type:'scroll', dy:number, source:'hand'|'head'}} ScrollEvent
  * @typedef {{type:'paused', paused:boolean}} PausedEvent
@@ -54,6 +57,8 @@ export class GestureEngine {
     this.filterY = new OneEuroFilter(config.pointer);
     this.head = new HeadTiltScroller(config.head);
     this.slice = new SliceDetector(config.slice);
+    this.zone = new PointerZone(...this.zoneSize());
+    this.hand = null;           // smoothed hand position, camera space
 
     this.paused = false;
     this.cursor = { x: 0.5, y: 0.5 };
@@ -72,6 +77,14 @@ export class GestureEngine {
   /** @param {Settings} settings */
   updateSettings(settings) {
     Object.assign(this.settings, settings);
+    this.zone.resize(...this.zoneSize());
+  }
+
+  /** @returns {[number, number]} zone width and height for the current sensitivity */
+  zoneSize() {
+    const { zoneWidthBySensitivity: widths, zoneHeightRatio } = this.cfg.pointer;
+    const w = widths[clampIndex(this.settings.sensitivity, widths)];
+    return [w, w * zoneHeightRatio];
   }
 
   /** @returns {boolean} the new paused state */
@@ -95,26 +108,26 @@ export class GestureEngine {
 
     let measured = null;
     let cam = null; // hand position in camera space, mirrored so +x is the user's right
-    let screen = null; // same, mapped to the viewport
     if (hand) {
       measured = measureHand(hand);
       cam = { x: 1 - measured.anchor.x, y: measured.anchor.y };
-      screen = this.mapToViewport(cam);
+      this.hand = this.smooth(cam, t);
     } else {
       this.filterX.reset();
       this.filterY.reset();
+      this.hand = null;
     }
 
     const prevPose = this.pose;
-    // A hand that just appeared starts the cursor where it is, so a first
-    // pose that locks the cursor (pinch, scroll) does not lock a stale spot.
-    if (prevPose === null && screen) this.cursor = { ...screen };
+    // Air mouse: a hand that (re)appears picks the cursor up where it was
+    // left, wherever the hand now is.
+    if (prevPose === null && this.hand) this.zone.anchor(this.hand, this.cursor);
     this.updateStablePose(measured, t);
-    if (this.pose !== prevPose) this.onPoseChange(cam, t, events);
+    if (this.pose !== prevPose) this.onPoseChange(prevPose, t, events, cam);
 
     this.scrollDir = 0;
     if (!this.paused) {
-      this.moveCursor(screen, t);
+      if (this.hand && !this.lockedAt) this.cursor = this.zone.map(this.hand);
       this.handScroll(cam, dt, events);
       if (this.slice.update(t, cam, measured ? isOpenHand(measured) : false)) {
         events.push({ type: 'closeTab', y: this.cursor.y });
@@ -130,12 +143,13 @@ export class GestureEngine {
     return events;
   }
 
-  /** Magnifies hand movement around the frame centre by the sensitivity gain. */
-  mapToViewport({ x, y }) {
-    const gains = this.cfg.pointer.gainBySensitivity;
-    const gain = gains[clampIndex(this.settings.sensitivity, gains)];
-    const stretch = (v) => Math.min(1, Math.max(0, 0.5 + (v - 0.5) * gain));
-    return { x: stretch(x), y: stretch(y) };
+  /**
+   * Smooths the hand position. The filter runs in zone-relative units
+   * (screen-sized), so its tuning holds whatever the zone size is.
+   */
+  smooth(cam, t) {
+    const { width: w, height: h } = this.zone;
+    return { x: this.filterX.filter(cam.x / w, t) * w, y: this.filterY.filter(cam.y / h, t) * h };
   }
 
   /** Debounces per-frame poses: a new pose must hold for `stableFrames` frames. */
@@ -176,21 +190,20 @@ export class GestureEngine {
    * Pinches act the moment they are recognised (no hold), so there is no
    * timing to get right; which finger touches the thumb picks the action.
    */
-  onPoseChange(cam, t, events) {
+  onPoseChange(prevPose, t, events, cam) {
+    // Leaving a pinch or scroll: the hand drifted while the cursor was
+    // frozen, so re-anchor the zone instead of letting the cursor jump.
+    if (LOCKING.has(prevPose) && !LOCKING.has(this.pose) && this.hand) {
+      this.zone.anchor(this.hand, this.cursor);
+    }
     this.holdDone = false;
     this.origin = cam ? { ...cam } : null;
     this.lockedAt = LOCKING.has(this.pose) ? { ...(this.candidateCursor ?? this.cursor) } : null;
+    if (this.lockedAt) this.cursor = { ...this.lockedAt };
     this.candidateCursor = null;
     if (this.paused) return;
     if (this.pose === Pose.PINCH) events.push({ type: 'click', ...this.lockedAt });
     if (this.pose === Pose.PINCH_MIDDLE) events.push({ type: 'openInNewTab', ...this.lockedAt });
-  }
-
-  moveCursor(screen, t) {
-    if (!screen) return;
-    const x = this.filterX.filter(screen.x, t);
-    const y = this.filterY.filter(screen.y, t);
-    if (!this.lockedAt) this.cursor = { x, y };
   }
 
   /** Joystick scrolling: speed grows with distance from where the two fingers went up. */
@@ -245,6 +258,8 @@ export class GestureEngine {
       progress: palmProgress,
       paused: this.paused,
       scrollDir: this.scrollDir,
+      zone: this.zone.rect(),
+      hand: this.hand,
     };
   }
 }

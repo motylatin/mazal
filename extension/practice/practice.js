@@ -26,6 +26,9 @@ function show(text) {
 
 window.addEventListener('camerabrowser:gesture', ({ detail: e }) => {
   switch (e.type) {
+    case 'cursor':
+      drawZone(e);
+      break;
     case 'click': {
       const name = e.target?.closest?.('button, a')?.textContent?.trim();
       show(name ? `Click on "${name.replace(/ · \d+$/, '')}"` : 'Click (missed the targets)');
@@ -86,3 +89,50 @@ for (const key of ['sensitivity', 'scrollSpeed']) {
   input.value = settings[key];
   input.addEventListener('input', () => chrome.storage.local.set({ [key]: Number(input.value) }));
 }
+
+// ---------- camera preview with the pointing zone ----------
+
+const zoneEl = $('zone');
+const handEl = $('hand');
+
+/** Draws the zone and hand; both arrive in mirrored camera-frame fractions, like the mirrored video. */
+function drawZone({ zone, hand }) {
+  if (!zone || !hand) {
+    handEl.setAttribute('cx', '-1');
+    return;
+  }
+  zoneEl.setAttribute('x', zone.x);
+  zoneEl.setAttribute('y', zone.y);
+  zoneEl.setAttribute('width', zone.w);
+  zoneEl.setAttribute('height', zone.h);
+  handEl.setAttribute('cx', hand.x);
+  handEl.setAttribute('cy', hand.y);
+  // On (or past) an edge means the zone is being dragged along.
+  const eps = 0.002;
+  const dragging =
+    hand.x <= zone.x + eps || hand.x >= zone.x + zone.w - eps || hand.y <= zone.y + eps || hand.y >= zone.y + zone.h - eps;
+  zoneEl.classList.toggle('dragging', dragging);
+}
+
+async function startPreview() {
+  const note = $('preview-note');
+  try {
+    // A second, independent view of the camera: the tracker keeps its own.
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+    const video = $('camera');
+    video.srcObject = stream;
+    await video.play();
+    // Match the box to the real camera shape so the overlay lines up.
+    $('preview').style.aspectRatio = `${video.videoWidth} / ${video.videoHeight}`;
+    note.textContent = 'Start the camera from the toolbar button to see your zone.';
+    window.addEventListener('camerabrowser:gesture', function clear({ detail }) {
+      if (detail.type === 'cursor' && detail.zone) {
+        note.textContent = '';
+        window.removeEventListener('camerabrowser:gesture', clear);
+      }
+    });
+  } catch (err) {
+    note.textContent = `No camera preview (${err.name}). The zone still shows once tracking runs.`;
+  }
+}
+startPreview();
