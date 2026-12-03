@@ -35,9 +35,16 @@ async function init() {
 
   const settings = { ...DEFAULT_SETTINGS, ...(await chrome.storage.local.get(Object.keys(DEFAULT_SETTINGS))) };
   for (const key of Object.keys(DEFAULT_SETTINGS)) {
-    $(key).checked = settings[key];
-    $(key).addEventListener('change', (e) => chrome.storage.local.set({ [key]: e.target.checked }));
+    const input = $(key);
+    if (input.type === 'checkbox') {
+      input.checked = settings[key];
+      input.addEventListener('change', () => chrome.storage.local.set({ [key]: input.checked }));
+    } else {
+      input.value = settings[key];
+      input.addEventListener('input', () => chrome.storage.local.set({ [key]: Number(input.value) }));
+    }
   }
+  $('practice').addEventListener('click', () => chrome.tabs.create({ url: 'practice/practice.html' }));
 }
 
 init();

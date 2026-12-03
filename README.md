@@ -9,14 +9,16 @@ no video leaves your computer.
 | Gesture | Action |
 | --- | --- |
 | ☝️ Index finger up, move hand | Move the on-screen cursor |
-| 🤏 Pinch (thumb + index) and release | Click |
-| 🤏 Pinch and hold (0.7 s) | Open the link under the cursor in a new background tab |
-| ✌️ Two fingers up, move hand up / down | Scroll (like dragging a touchscreen) |
-| 🙂 Tilt head down / up | Scroll down / up (can be turned off in the popup) |
-| ✋ Hold open palm (1 s) | Pause / resume camera control |
-| ✊ Hold fist (1.5 s) | Close the current tab |
+| 👌 Tap thumb + index finger | Click |
+| 🤌 Index up, tap thumb + middle finger | Open the link under the cursor in a new background tab |
+| ✌️ Two fingers up, hold hand above / below where you started | Keep scrolling up / down (joystick) |
+| 🙂 Tilt head down / up | Scroll down / up, only while no hand is in view (can be turned off) |
+| ✋ Hold open palm still (1 s) | Pause / resume camera control |
+| 🔪 Quick flat-hand slice from your left to your right | Close the current tab (with a slice animation) |
 
-A ring around the cursor fills up during a hold, so you can let go before it fires.
+Clicks and new-tab taps snap to a link or button within ~30 px of the cursor.
+Cursor sensitivity and scroll speed are sliders in the popup. The popup also opens a
+**practice page** where you can try every gesture without opening or closing tabs.
 `Alt+Shift+C` starts or stops the camera.
 
 ## Install (developer mode)
@@ -52,5 +54,5 @@ camera + MediaPipe     --->   routes events,         --->  cursor overlay, click
 - Clicks are synthetic events. Links, buttons and form fields work; a few sites that
   only accept "trusted" input may ignore them.
 - Built-in pages (`chrome://…`, the Web Store, the new tab page) do not allow extensions to
-  draw on them, so the cursor is hidden there. Fist-to-close still works.
+  draw on them, so the cursor is hidden there. The slice still closes them (without animation).
 - Clicks inside cross-origin iframes (embedded videos, some ads) are not supported.

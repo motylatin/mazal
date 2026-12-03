@@ -13,11 +13,11 @@ export const CONFIG = Object.freeze({
 
   pointer: {
     /**
-     * GUESS: only the central part of the camera frame maps to the screen, so
-     * the user can reach the screen edges without their hand leaving the frame.
+     * Cursor gain by sensitivity setting (1..5): how many times the hand's
+     * movement is magnified. Higher = less hand travel to cross the screen.
+     * The first try (gain ~1.6) needed too much movement; default is now 2.5.
      */
-    marginX: 0.18,
-    marginY: 0.18,
+    gainBySensitivity: [1.6, 2.0, 2.5, 3.0, 3.6],
     /** One-euro filter: lower minCutoff = smoother but laggier when still; higher beta = less lag when moving fast. */
     minCutoff: 1.2,
     beta: 4,
@@ -25,7 +25,7 @@ export const CONFIG = Object.freeze({
 
   pose: {
     /**
-     * GUESS: pinch = thumb tip to index tip distance, divided by hand size
+     * GUESS: pinch = thumb tip to fingertip distance, divided by hand size
      * (wrist to middle knuckle). Two thresholds give hysteresis so the pinch
      * does not flicker on and off at the boundary.
      */
@@ -35,24 +35,37 @@ export const CONFIG = Object.freeze({
     stableFrames: 3,
   },
 
-  holds: {
-    /** GUESS: pinch released before this = click; held this long = new tab. */
-    pinchHoldMs: 700,
+  palm: {
     /** GUESS: open palm held this long toggles pause. */
-    palmHoldMs: 1000,
-    /** GUESS: fist held this long closes the tab. Long on purpose: it is destructive. */
-    fistHoldMs: 1500,
+    holdMs: 1000,
+    /** The hold restarts if the palm moves more than this (frame fraction), so a slice never pauses. */
+    stillness: 0.06,
   },
 
   scroll: {
     /**
-     * GUESS: two-finger scroll is "drag the page" (like a touchscreen):
-     * moving the hand up moves the content up. Value = viewport heights
-     * scrolled per full frame-height of hand travel.
+     * GUESS: two-finger scroll works like a joystick. Where the hand is when
+     * the two fingers go up is the centre; moving it down keeps scrolling
+     * down, moving it up keeps scrolling up, at a speed that grows with the
+     * distance from the centre.
      */
-    handGain: 2.5,
-    /** GUESS: per-frame hand movement (fraction of screen height) below this is tracking noise. */
-    jitter: 0.006,
+    deadZone: 0.04,
+    /** Viewport heights per second, per frame-height past the dead zone (at speed setting 3). */
+    gain: 4,
+    /** Cap in viewport heights per second (at speed setting 3). */
+    maxSpeed: 1.5,
+    /** Speed multiplier by scroll speed setting (1..5). */
+    speedBySetting: [0.35, 0.6, 1, 1.5, 2.2],
+  },
+
+  slice: {
+    /** GUESS: a flat hand must travel this much of the frame width, left to right... */
+    minDx: 0.3,
+    /** ...within this many ms... */
+    maxMs: 450,
+    /** ...staying roughly horizontal (|dy| <= dx * maxSlope). */
+    maxSlope: 0.6,
+    cooldownMs: 1500,
   },
 
   head: {

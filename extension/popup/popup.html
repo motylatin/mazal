@@ -18,6 +18,13 @@
   </div>
 
   <section>
+    <label class="slider">Cursor sensitivity
+      <input type="range" id="sensitivity" min="1" max="5" step="1"></label>
+    <label class="slider">Finger scroll speed
+      <input type="range" id="scrollSpeed" min="1" max="5" step="1"></label>
+  </section>
+
+  <section>
     <label><input type="checkbox" id="headScroll"> Scroll by tilting my head</label>
     <label><input type="checkbox" id="reverseHead"> Reverse head tilt direction</label>
     <button id="recalibrate" class="link" disabled>Recalibrate head (look straight at the screen)</button>
@@ -27,13 +34,14 @@
     <h2>Gestures</h2>
     <dl>
       <dt>☝️ Index finger up</dt><dd>Move the cursor</dd>
-      <dt>🤏 Pinch and release</dt><dd>Click</dd>
-      <dt>🤏 Pinch and hold</dt><dd>Open link in a new tab</dd>
-      <dt>✌️ Two fingers, move up/down</dt><dd>Scroll</dd>
-      <dt>🙂 Tilt head down/up</dt><dd>Scroll</dd>
-      <dt>✋ Hold open palm</dt><dd>Pause / resume</dd>
-      <dt>✊ Hold fist</dt><dd>Close tab</dd>
+      <dt>👌 Thumb + index tap</dt><dd>Click</dd>
+      <dt>🤌 Thumb + middle tap</dt><dd>Open link in a new tab</dd>
+      <dt>✌️ Two fingers, hold above / below</dt><dd>Scroll up / down</dd>
+      <dt>🙂 Tilt head down / up</dt><dd>Scroll (only when no hand is in view)</dd>
+      <dt>✋ Hold open palm still</dt><dd>Pause / resume</dd>
+      <dt>🔪 Quick flat-hand slice →</dt><dd>Close tab</dd>
     </dl>
+    <button id="practice" class="link">Open the practice page</button>
     <p class="hint">Shortcut: Alt+Shift+C starts or stops the camera.</p>
   </section>
 

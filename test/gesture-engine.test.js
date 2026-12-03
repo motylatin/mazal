@@ -24,98 +24,131 @@ function setup(settings) {
   return { engine: new GestureEngine(CONFIG, { headScroll: false, ...settings }), state: { t: 0 } };
 }
 
-test('short pinch clicks on release', () => {
+test('index pinch clicks once, as soon as it is recognised', () => {
   const { engine, state } = setup();
   run(engine, state, SHAPES.point, 300);
-  assert.deepEqual(types(run(engine, state, SHAPES.pinch, 300)), []);
-  assert.deepEqual(types(run(engine, state, SHAPES.point, 200)), ['click']);
-});
-
-test('long pinch opens a new tab and does not also click', () => {
-  const { engine, state } = setup();
-  run(engine, state, SHAPES.point, 300);
-  const held = run(engine, state, SHAPES.pinch, CONFIG.holds.pinchHoldMs + 300);
-  assert.deepEqual(types(held), ['openInNewTab']);
+  assert.deepEqual(types(run(engine, state, SHAPES.pinch, 2000)), ['click']);
   assert.deepEqual(types(run(engine, state, SHAPES.point, 200)), []);
 });
 
-test('losing the hand mid-pinch does not click', () => {
+test('middle-finger pinch opens a new tab and never clicks', () => {
   const { engine, state } = setup();
   run(engine, state, SHAPES.point, 300);
-  run(engine, state, SHAPES.pinch, 200);
-  assert.deepEqual(types(run(engine, state, null, 200)), []);
+  assert.deepEqual(types(run(engine, state, SHAPES.middlePinch, 2000)), ['openInNewTab']);
+  assert.deepEqual(types(run(engine, state, SHAPES.point, 200)), []);
 });
 
-test('click lands where the pinch started, even if the hand drifts', () => {
+test('click lands where the cursor was before the pinch started, even if the hand drifts', () => {
   const { engine, state } = setup();
   run(engine, state, SHAPES.point, 600);
-  const before = engine.update({ t: state.t, hand: fakeHand(SHAPES.point), pitch: null })[0];
-  state.t += STEP;
-  run(engine, state, SHAPES.pinch, 300, { dx: 0.1 });
-  const [click] = run(engine, state, SHAPES.point, 200);
-  assert.ok(Math.abs(click.x - before.x) < 0.05, `click x ${click.x} vs cursor ${before.x}`);
+  const before = { ...engine.cursor };
+  const [click] = run(engine, state, SHAPES.pinch, 300, { dx: 0.1 });
+  assert.ok(Math.abs(click.x - before.x) < 0.02, `click x ${click.x} vs cursor ${before.x}`);
 });
 
-test('fist held closes the tab once', () => {
-  const { engine, state } = setup();
-  run(engine, state, SHAPES.point, 200);
-  assert.deepEqual(types(run(engine, state, SHAPES.fist, CONFIG.holds.fistHoldMs - 200)), []);
-  assert.deepEqual(types(run(engine, state, SHAPES.fist, 1500)), ['closeTab']);
+test('sensitivity magnifies hand movement', () => {
+  const travel = (sensitivity) => {
+    const { engine, state } = setup({ sensitivity });
+    run(engine, state, SHAPES.point, 500);
+    const a = engine.cursor.x;
+    run(engine, state, SHAPES.point, 800, { dx: -0.05 });
+    return engine.cursor.x - a;
+  };
+  assert.ok(travel(5) > travel(1) * 1.5, `${travel(5)} vs ${travel(1)}`);
 });
 
-test('open palm toggles pause, and pause blocks other gestures', () => {
+test('a slow fist does nothing', () => {
   const { engine, state } = setup();
   run(engine, state, SHAPES.point, 200);
-  const paused = run(engine, state, SHAPES.palm, CONFIG.holds.palmHoldMs + 200);
+  assert.deepEqual(types(run(engine, state, SHAPES.fist, 3000)), []);
+});
+
+test('fast left-to-right slice with an open hand closes the tab once', () => {
+  const { engine, state } = setup();
+  run(engine, state, SHAPES.palm, 200);
+  const events = [];
+  // Camera x is mirrored: the user's right is smaller image x.
+  for (let i = 0; i < 10; i++) events.push(...run(engine, state, SHAPES.palm, STEP, { dx: -0.04 * i }));
+  assert.deepEqual(types(events), ['closeTab']);
+});
+
+test('slice in the other direction, slowly, or while pointing does nothing', () => {
+  const sweep = (shape, step, frames) => {
+    const { engine, state } = setup();
+    run(engine, state, shape, 200);
+    const events = [];
+    for (let i = 0; i < frames; i++) events.push(...run(engine, state, shape, STEP, { dx: step * i }));
+    return types(events).filter((t) => t === 'closeTab');
+  };
+  assert.deepEqual(sweep(SHAPES.palm, 0.04, 10), [], 'right to left');
+  assert.deepEqual(sweep(SHAPES.palm, -0.01, 40), [], 'slow');
+  assert.deepEqual(sweep(SHAPES.point, -0.04, 10), [], 'pointing');
+});
+
+test('open palm held still toggles pause, and pause blocks other gestures', () => {
+  const { engine, state } = setup();
+  run(engine, state, SHAPES.point, 200);
+  const paused = run(engine, state, SHAPES.palm, CONFIG.palm.holdMs + 200);
   assert.deepEqual(paused, [{ type: 'paused', paused: true }]);
 
-  assert.deepEqual(types(run(engine, state, SHAPES.fist, 2500)), []);
   run(engine, state, SHAPES.point, 200);
   assert.deepEqual(types(run(engine, state, SHAPES.pinch, 300)), []);
-  assert.deepEqual(types(run(engine, state, SHAPES.point, 200)), []);
+  assert.deepEqual(types(run(engine, state, SHAPES.two, 300, { dy: 0.3 })), []);
 
-  const resumed = run(engine, state, SHAPES.palm, CONFIG.holds.palmHoldMs + 200);
+  const resumed = run(engine, state, SHAPES.palm, CONFIG.palm.holdMs + 200);
   assert.deepEqual(resumed, [{ type: 'paused', paused: false }]);
 });
 
-test('two fingers moving up scrolls down', () => {
+test('a moving palm does not pause', () => {
+  const { engine, state } = setup();
+  run(engine, state, SHAPES.palm, 100);
+  const events = [];
+  for (let i = 0; i < 60; i++) events.push(...run(engine, state, SHAPES.palm, STEP, { dy: 0.1 * Math.sin(i / 3) }));
+  assert.deepEqual(types(events).filter((t) => t === 'paused'), []);
+});
+
+test('two-finger joystick: hold below the start point keeps scrolling down', () => {
   const { engine, state } = setup();
   run(engine, state, SHAPES.two, 200);
-  let total = 0;
-  for (let i = 0; i < 10; i++) {
-    for (const e of run(engine, state, SHAPES.two, STEP, { dy: -0.02 * i })) {
-      if (e.type === 'scroll') total += e.dy;
-    }
-  }
-  assert.ok(total > 0, `expected downward scroll, got ${total}`);
+  const down = run(engine, state, SHAPES.two, 1000, { dy: 0.15 });
+  assert.ok(down.length > 20, 'continuous');
+  assert.ok(down.every((e) => e.type === 'scroll' && e.dy > 0 && e.source === 'hand'));
+  const up = run(engine, state, SHAPES.two, 500, { dy: -0.15 });
+  assert.ok(up.every((e) => e.dy < 0));
+});
+
+test('two-finger hand inside the dead zone does not scroll', () => {
+  const { engine, state } = setup();
+  run(engine, state, SHAPES.two, 200);
+  assert.deepEqual(run(engine, state, SHAPES.two, 1000, { dy: CONFIG.scroll.deadZone / 2 }), []);
+});
+
+test('scroll speed setting scales hand scrolling', () => {
+  const total = (scrollSpeed) => {
+    const { engine, state } = setup({ scrollSpeed });
+    run(engine, state, SHAPES.two, 200);
+    return run(engine, state, SHAPES.two, 1000, { dy: 0.15 }).reduce((s, e) => s + e.dy, 0);
+  };
+  assert.ok(total(1) < total(3) && total(3) < total(5));
 });
 
 test('a brief one-frame flicker does not change pose', () => {
   const { engine, state } = setup();
   run(engine, state, SHAPES.point, 300);
-  run(engine, state, SHAPES.fist, STEP); // one stray frame
+  run(engine, state, SHAPES.fist, STEP);
   run(engine, state, SHAPES.point, 300);
   assert.equal(engine.pose, 'point');
 });
 
-test('head tilt scrolls after calibration, and respects reverse', () => {
-  const tilt = (reverseHead) => {
+test('head tilt scrolls after calibration, respects reverse, and stops when a hand is visible', () => {
+  const tilt = (reverseHead, shape = null) => {
     const { engine, state } = setup({ headScroll: true, reverseHead });
     state.pitch = 0;
     run(engine, state, null, CONFIG.head.calibrationMs + 100);
     state.pitch = 20;
-    return run(engine, state, null, 500).reduce((sum, e) => sum + e.dy, 0);
+    return run(engine, state, shape, 500).reduce((sum, e) => sum + (e.dy ?? 0), 0);
   };
   assert.ok(tilt(false) > 0);
   assert.ok(tilt(true) < 0);
-});
-
-test('a still two-finger hand does not scroll', () => {
-  const { engine, state } = setup();
-  const events = [];
-  for (let i = 0; i < 30; i++) {
-    // Tracking noise: a few thousandths of the frame either way.
-    events.push(...run(engine, state, SHAPES.two, STEP, { dy: (i % 2 ? 1 : -1) * 0.0015 }));
-  }
-  assert.deepEqual(types(events), []);
+  assert.equal(tilt(false, SHAPES.point), 0);
 });

@@ -8,7 +8,7 @@ const BASE = { index: 5, middle: 9, ring: 13, pinky: 17 };
 
 /**
  * @param {{thumb?:boolean, index?:boolean, middle?:boolean, ring?:boolean, pinky?:boolean,
- *   pinch?:boolean, dx?:number, dy?:number}} shape
+ *   pinch?:boolean, middlePinch?:boolean, dx?:number, dy?:number}} shape
  */
 export function fakeHand(shape = {}) {
   const { dx = 0, dy = 0 } = shape;
@@ -29,6 +29,8 @@ export function fakeHand(shape = {}) {
   lm[3] = { x: 0.39, y: 0.67, z: 0 };
   if (shape.pinch) {
     lm[4] = { x: lm[8].x + 0.01, y: lm[8].y + 0.01, z: 0 };
+  } else if (shape.middlePinch) {
+    lm[4] = { x: lm[12].x + 0.01, y: lm[12].y + 0.01, z: 0 };
   } else if (shape.thumb) {
     lm[4] = { x: 0.3, y: 0.6, z: 0 };
   } else {
@@ -41,6 +43,7 @@ export function fakeHand(shape = {}) {
 export const SHAPES = {
   point: { index: true },
   pinch: { index: true, pinch: true },
+  middlePinch: { index: true, middle: true, middlePinch: true },
   two: { index: true, middle: true },
   palm: { thumb: true, index: true, middle: true, ring: true, pinky: true },
   fist: {},

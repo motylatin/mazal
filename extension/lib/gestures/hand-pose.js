@@ -21,10 +21,11 @@ export const LM = Object.freeze({
 export const Pose = Object.freeze({
   NONE: 'none',       // hand visible but no recognised shape: just moves the cursor
   POINT: 'point',     // index finger up: moves the cursor
-  PINCH: 'pinch',     // thumb tip touching index tip: click / open in new tab
+  PINCH: 'pinch',     // thumb tip touching index tip: click
+  PINCH_MIDDLE: 'pinch-middle', // thumb tip touching middle tip: open link in new tab
   TWO: 'two',         // index + middle up, ring + pinky down: scroll mode
   PALM: 'palm',       // all five fingers spread: pause / resume
-  FIST: 'fist',       // all fingers curled: close tab
+  FIST: 'fist',       // all fingers curled: no action, but must not be mistaken for a pinch
 });
 
 const FINGERS = [
@@ -60,9 +61,16 @@ export function measureHand(lm) {
   extended.thumb =
     dist(lm[LM.THUMB_TIP], lm[LM.PINKY_MCP]) > dist(lm[LM.THUMB_MCP], lm[LM.PINKY_MCP]) * 1.2;
 
+  // "Reaches out": the fingertip is farther from the wrist than its knuckle.
+  // A real pinch happens out in front of the palm; a curled finger whose tip
+  // merely lies next to a tucked thumb (pointing, near-fist) does not.
+  const reaches = (mcp, tip) => dist(wrist, lm[tip]) > dist(wrist, lm[mcp]);
+
   return {
     extended,
+    reach: { index: reaches(LM.INDEX_MCP, LM.INDEX_TIP), middle: reaches(LM.MIDDLE_MCP, LM.MIDDLE_TIP) },
     pinchRatio: dist(lm[LM.THUMB_TIP], lm[LM.INDEX_TIP]) / handSize,
+    middlePinchRatio: dist(lm[LM.THUMB_TIP], lm[LM.MIDDLE_TIP]) / handSize,
     // GUESS: the cursor follows the index knuckle, not the fingertip. The
     // knuckle barely moves while the fingers close into a pinch, so the
     // cursor stays on the link being clicked.
@@ -73,23 +81,40 @@ export function measureHand(lm) {
 /**
  * @param {ReturnType<typeof measureHand>} m
  * @param {{pinchOn:number, pinchOff:number}} thresholds
- * @param {boolean} wasPinching whether the previous stable pose was a pinch
+ * @param {string|null} prevPose previous stable pose, for pinch hysteresis
  * @returns {string} one of Pose
  */
-export function classifyPose(m, { pinchOn, pinchOff }, wasPinching) {
+export function classifyPose(m, { pinchOn, pinchOff }, prevPose = null) {
   const { index, middle, ring, pinky, thumb } = m.extended;
   const curled = [index, middle, ring, pinky].filter((e) => !e).length;
 
   // Fist first: in a fist the thumb rests near the index finger, which can
   // look like a pinch. Requiring all four fingers curled avoids eating real
-  // pinches, which usually leave the middle/ring/pinky at least partly open.
+  // pinches, which usually leave the other fingers at least partly open.
   if (curled === 4 && !thumb) return Pose.FIST;
 
-  const pinchLimit = wasPinching ? pinchOff : pinchOn;
-  if (m.pinchRatio < pinchLimit) return Pose.PINCH;
+  // Click (thumb + index) and new tab (thumb + middle) are deliberately two
+  // different fingers rather than short vs long press: a timed hold proved
+  // too easy to trigger by accident while aiming.
+  const limit = (pose) => (prevPose === pose ? pinchOff : pinchOn);
+  const indexPinch = m.reach.index && m.pinchRatio < limit(Pose.PINCH);
+  // The index stays up for a middle pinch; that keeps it apart from a click.
+  const middlePinch = m.reach.middle && index && m.middlePinchRatio < limit(Pose.PINCH_MIDDLE);
+  if (indexPinch && middlePinch) {
+    // The thumb sits between both fingertips: the closer one wins.
+    return m.pinchRatio <= m.middlePinchRatio ? Pose.PINCH : Pose.PINCH_MIDDLE;
+  }
+  if (indexPinch) return Pose.PINCH;
+  if (middlePinch) return Pose.PINCH_MIDDLE;
 
   if (index && middle && ring && pinky && thumb) return Pose.PALM;
   if (index && middle && !ring && !pinky) return Pose.TWO;
   if (index && !middle && !ring && !pinky) return Pose.POINT;
   return Pose.NONE;
+}
+
+/** True when at least three long fingers are straight: the flat hand used for the slice. */
+export function isOpenHand(m) {
+  const { index, middle, ring, pinky } = m.extended;
+  return [index, middle, ring, pinky].filter(Boolean).length >= 3;
 }

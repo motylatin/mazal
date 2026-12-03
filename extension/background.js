@@ -70,28 +70,59 @@ async function activeTab() {
   return tab;
 }
 
-async function broadcastToActiveTab(events) {
-  const tab = await activeTab();
-  if (!tab?.id) return;
+const EXTENSION_ORIGIN = chrome.runtime.getURL('');
+
+/** Extension pages (the practice page) get messages via runtime, not tabs. */
+const isExtensionPage = (tab) => tab.url?.startsWith(EXTENSION_ORIGIN);
+
+/**
+ * @returns {Promise<any>} the page's reply, or undefined if nothing listened
+ */
+async function sendToTab(tab, events) {
+  const msg = { type: Msg.PAGE_GESTURES, events, tabId: tab.id };
+  if (isExtensionPage(tab)) return chrome.runtime.sendMessage(msg).catch(() => {});
   try {
-    await chrome.tabs.sendMessage(tab.id, { type: Msg.PAGE_GESTURES, events });
+    return await chrome.tabs.sendMessage(tab.id, msg);
   } catch {
     // No content script: either a restricted page (chrome://, Web Store) or a
     // tab that was open before the extension was installed. Inject once.
-    if (injectAttempted.has(tab.id)) return;
-    injectAttempted.add(tab.id);
-    chrome.scripting
-      .executeScript({ target: { tabId: tab.id }, files: ['content/content.js'] })
-      .catch(() => {});
+    if (!injectAttempted.has(tab.id)) {
+      injectAttempted.add(tab.id);
+      chrome.scripting
+        .executeScript({ target: { tabId: tab.id }, files: ['content/content.js'] })
+        .catch(() => {});
+    }
+    return undefined;
   }
+}
+
+async function broadcastToActiveTab(events) {
+  const tab = await activeTab();
+  if (tab?.id) await sendToTab(tab, events);
+}
+
+/** Longest we wait for the slice animation before closing anyway. */
+const SLICE_ANIMATION_TIMEOUT_MS = 900;
+
+/**
+ * Plays the slice animation in the page, then closes the tab. On pages that
+ * cannot run the animation (chrome:// etc.) the tab closes straight away.
+ * The practice page only plays the animation, so practising never closes it.
+ */
+async function sliceCloseTab(y) {
+  const tab = await activeTab();
+  if (!tab?.id) return;
+  const animation = sendToTab(tab, [{ type: 'slice', y }]);
+  if (isExtensionPage(tab)) return;
+  await Promise.race([animation, new Promise((r) => setTimeout(r, SLICE_ANIMATION_TIMEOUT_MS))]);
+  chrome.tabs.remove(tab.id).catch(() => {});
 }
 
 async function handleGestures(events) {
   const forPage = [];
   for (const e of events) {
     if (e.type === 'closeTab') {
-      const tab = await activeTab();
-      if (tab?.id) chrome.tabs.remove(tab.id);
+      sliceCloseTab(e.y);
     } else if (e.type === 'paused') {
       await setStatus({ paused: e.paused });
       forPage.push(e);
