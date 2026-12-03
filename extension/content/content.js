@@ -67,6 +67,10 @@
                     font: 12px/1 system-ui, sans-serif; color: rgba(255,255,255,.45); }
           .cursor[data-mode="two"] .arrows { display: flex; }
           .cursor[data-dir="-1"] .up, .cursor[data-dir="1"] .down { color: #fff; transform: scale(1.35); }
+          /* Pinch approach ring: shrinks onto the cursor as thumb and finger close. */
+          .pinch { position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px;
+                   border-radius: 50%; border: 2.5px solid #fff; box-sizing: border-box; display: none;
+                   box-shadow: 0 0 0 1px rgba(0,0,0,.35); }
           .ring { position: absolute; inset: -9px; width: 46px; height: 46px; transform: rotate(-90deg); }
           .ring circle { fill: none; stroke: #fff; stroke-width: 4; stroke-linecap: round;
                          filter: drop-shadow(0 0 1.5px rgba(0,0,0,.7)); }
@@ -95,6 +99,7 @@
           @keyframes flash { 0% { opacity: .55; } 100% { opacity: 0; } }
         </style>
         <div class="cursor">
+          <div class="pinch"></div>
           <svg class="ring" viewBox="0 0 46 46"><circle cx="23" cy="23" r="20"/></svg>
           <div class="arrows"><span class="up">▲</span><span class="down">▼</span></div>
           <div class="label"></div>
@@ -103,6 +108,7 @@
       this.root = root;
       this.cursor = root.querySelector('.cursor');
       this.ring = root.querySelector('.ring circle');
+      this.pinchRing = root.querySelector('.pinch');
       this.label = root.querySelector('.label');
       this.toastEl = root.querySelector('.toast');
       this.circumference = 2 * Math.PI * 20;
@@ -115,7 +121,7 @@
       if (!this.host.isConnected) document.documentElement.appendChild(this.host);
     }
 
-    render({ x, y, visible, mode, progress, paused, scrollDir, holdAction }) {
+    render({ x, y, visible, mode, progress, paused, scrollDir, holdAction, pinch = 0 }) {
       this.attach();
       // The game draws its own blade while playing.
       if (window.__cameraBrowserHideCursor) visible = false;
@@ -127,6 +133,12 @@
       this.cursor.dataset.dir = String(scrollDir ?? 0);
       this.ring.style.strokeDashoffset = `${this.circumference * (1 - progress)}`;
       this.ring.style.display = progress > 0 ? '' : 'none';
+      const approaching = pinch > 0.05 && (mode === 'point' || mode === 'none' || mode === 'fist');
+      this.pinchRing.style.display = approaching ? 'block' : 'none';
+      if (approaching) {
+        this.pinchRing.style.transform = `scale(${(2.2 - 1.2 * pinch).toFixed(3)})`;
+        this.pinchRing.style.opacity = String(Math.min(1, 0.25 + pinch));
+      }
       let label = mode === 'two' ? 'Scroll' : null;
       if (holdAction && progress > 0.15) {
         label = holdAction === 'togglePause' && paused ? 'Resume' : ACTION_LABELS[holdAction];

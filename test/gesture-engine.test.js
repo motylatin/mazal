@@ -234,7 +234,7 @@ test('stricter slice sensitivity needs a longer swipe', () => {
 test('a pinch clicks within two frames', () => {
   const { engine, state } = setup();
   run(engine, state, SHAPES.point, 300);
-  assert.deepEqual(types(run(engine, state, SHAPES.pinch, STEP * CONFIG.pose.pinchStableFrames)), ['click']);
+  assert.deepEqual(types(run(engine, state, SHAPES.pinch, STEP * CONFIG.pinch.stableFrames)), ['click']);
 });
 
 test('a pinch that flickers off and on does not click twice', () => {

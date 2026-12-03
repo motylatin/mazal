@@ -1,8 +1,8 @@
 /**
  * Turns one frame of MediaPipe hand landmarks into a hand pose.
  *
- * Stateless except for the pinch hysteresis flag the caller passes in, so it
- * can be unit tested with hand-written landmark sets.
+ * Stateless, so it can be unit tested with hand-written landmark sets.
+ * Pinches are decided by PinchDetector from the measurements here.
  *
  * Landmark indices follow MediaPipe's 21-point hand model:
  * https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker
@@ -48,9 +48,17 @@ function dist(a, b) {
  *
  * @param {Array<{x:number,y:number,z?:number}>} lm 21 normalized landmarks
  */
-export function measureHand(lm) {
+export function measureHand(lm, world = null) {
   const wrist = lm[LM.WRIST];
-  const handSize = dist(wrist, lm[LM.MIDDLE_MCP]) || 1e-6;
+  // Pinch gaps are measured on MediaPipe's world landmarks when available:
+  // real 3D positions in metres, so a gap reads the same whether the palm
+  // faces the camera or is turned side-on. Image landmarks have only a rough
+  // depth, so turning the hand used to change the gap by a lot.
+  const p = world?.length === 21 ? world : lm;
+  const pSize = dist(p[LM.WRIST], p[LM.MIDDLE_MCP]) || 1e-6;
+  // "Out": the fingertip is not folded back into the palm (as in a fist).
+  // Looser than `reach`: a natural pinch curls the index a little.
+  const out = (mcp, tip) => dist(p[LM.WRIST], p[tip]) > dist(p[LM.WRIST], p[mcp]) * 0.9;
 
   const extended = {};
   for (const [name, pip, tip] of FINGERS) {
@@ -69,8 +77,9 @@ export function measureHand(lm) {
   return {
     extended,
     reach: { index: reaches(LM.INDEX_MCP, LM.INDEX_TIP), middle: reaches(LM.MIDDLE_MCP, LM.MIDDLE_TIP) },
-    pinchRatio: dist(lm[LM.THUMB_TIP], lm[LM.INDEX_TIP]) / handSize,
-    middlePinchRatio: dist(lm[LM.THUMB_TIP], lm[LM.MIDDLE_TIP]) / handSize,
+    pinchRatio: dist(p[LM.THUMB_TIP], p[LM.INDEX_TIP]) / pSize,
+    middlePinchRatio: dist(p[LM.THUMB_TIP], p[LM.MIDDLE_TIP]) / pSize,
+    indexOut: out(LM.INDEX_MCP, LM.INDEX_TIP),
     // GUESS: the cursor follows the index knuckle, not the fingertip. The
     // knuckle barely moves while the fingers close into a pinch, so the
     // cursor stays on the link being clicked.
@@ -79,39 +88,12 @@ export function measureHand(lm) {
 }
 
 /**
- * @param {ReturnType<typeof measureHand>} m
- * @param {{pinchOn:number, pinchOff:number}} thresholds
- * @param {string|null} prevPose previous stable pose, for pinch hysteresis
- * @returns {string} one of Pose
+ * The hand's shape, ignoring pinches (PinchDetector handles those).
+ * @returns {string} FIST, PALM, TWO, POINT or NONE
  */
-export function classifyPose(m, { pinchOn, pinchOff, pinchSeparation = 0.75 }, prevPose = null) {
+export function classifyShape(m) {
   const { index, middle, ring, pinky, thumb } = m.extended;
-  const curled = [index, middle, ring, pinky].filter((e) => !e).length;
-
-  // Fist first: in a fist the thumb rests near the index finger, which can
-  // look like a pinch. Requiring all four fingers curled avoids eating real
-  // pinches, which usually leave the other fingers at least partly open.
-  if (curled === 4 && !thumb) return Pose.FIST;
-
-  // Click (thumb + index) and new tab (thumb + middle) are deliberately two
-  // different fingers rather than short vs long press: a timed hold proved
-  // too easy to trigger by accident while aiming.
-  const limit = (pose) => (prevPose === pose ? pinchOff : pinchOn);
-  const indexPinch = m.reach.index && m.pinchRatio < limit(Pose.PINCH);
-  // The index stays up for a middle pinch; that keeps it apart from a click.
-  const middlePinch = m.reach.middle && index && m.middlePinchRatio < limit(Pose.PINCH_MIDDLE);
-  if (indexPinch && middlePinch) {
-    // The thumb sits between both fingertips. The closer one wins only if it
-    // is clearly closer; otherwise keep an ongoing pinch, or decide nothing.
-    const [near, far] = [m.pinchRatio, m.middlePinchRatio].sort((a, b) => a - b);
-    if (near / far > pinchSeparation) {
-      return prevPose === Pose.PINCH || prevPose === Pose.PINCH_MIDDLE ? prevPose : Pose.NONE;
-    }
-    return m.pinchRatio < m.middlePinchRatio ? Pose.PINCH : Pose.PINCH_MIDDLE;
-  }
-  if (indexPinch) return Pose.PINCH;
-  if (middlePinch) return Pose.PINCH_MIDDLE;
-
+  if (!index && !middle && !ring && !pinky && !thumb) return Pose.FIST;
   if (index && middle && ring && pinky && thumb) return Pose.PALM;
   if (index && middle && !ring && !pinky) return Pose.TWO;
   if (index && !middle && !ring && !pinky) return Pose.POINT;

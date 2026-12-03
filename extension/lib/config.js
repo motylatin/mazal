@@ -23,29 +23,41 @@ export const CONFIG = Object.freeze({
   },
 
   pose: {
-    /**
-     * GUESS: pinch = thumb tip to fingertip distance, divided by hand size
-     * (wrist to middle knuckle). Two thresholds give hysteresis so the pinch
-     * does not flicker on and off at the boundary.
-     */
-    pinchOn: 0.28,
-    pinchOff: 0.42,
     /** Frames a new pose must persist before it counts (flicker filter). */
     stableFrames: 3,
-    /**
-     * Pinches act the moment they are recognised, so they get a shorter
-     * debounce: 2 frames (~65 ms) instead of 3 (~100 ms). Hysteresis and the
-     * separation check below keep that from causing false clicks.
-     */
-    pinchStableFrames: 2,
+    /** The same tap gesture cannot fire again within this many ms (double-fire guard). */
+    triggerCooldownMs: 300,
+  },
+
+  /**
+   * Pinch (click / new tab) detection, see gestures/pinch-detector.js.
+   * Ratios are thumb-to-fingertip gap divided by hand size (wrist to middle
+   * knuckle), measured in 3D world landmarks.
+   */
+  pinch: {
+    /** GUESS: fingers count as touching below this gap. */
+    on: 0.3,
+    /** GUESS: and as released only above this one (hysteresis). */
+    off: 0.45,
+    /** GUESS: the cursor's pinch ring starts to show below this gap. */
+    approach: 0.8,
+    /** Frames the touch must last before it clicks (~65 ms). */
+    stableFrames: 2,
+    /** Frames the fingers must stay apart before the pinch counts as released. */
+    releaseFrames: 2,
     /**
      * When the thumb is near both the index and middle fingertips, the closer
      * one must be clearly closer (ratio below this) or it counts as neither,
      * so a sloppy tap does not click when you meant "new tab" or vice versa.
      */
-    pinchSeparation: 0.75,
-    /** The same tap gesture cannot fire again within this many ms (double-fire guard). */
-    triggerCooldownMs: 300,
+    separation: 0.75,
+    /**
+     * The click lands where the cursor was when the fingers started closing,
+     * if that was at most this long ago (closing a pinch tugs the hand).
+     */
+    rewindMs: 500,
+    /** Fallback rewind when the approach was not seen (a very fast pinch). */
+    minRewindMs: 120,
   },
 
   palm: {

@@ -52,6 +52,7 @@ window.addEventListener('camerabrowser:gesture', ({ detail: e }) => {
     case 'cursor':
       drawZone(e);
       drawSlice(e);
+      drawPinch(e);
       return;
     case 'scroll':
       show(e.source === 'head' ? 'Head scroll' : 'Finger scroll');
@@ -228,6 +229,22 @@ function drawSlice({ visible, sliceProgress = 0, sliceHint = null }) {
   $('slice-hand').title = visible ? 'Hand tracked' : 'Hand not visible';
   if (sliceHint && sliceHint !== lastHint) $('slice-hint').textContent = sliceHint;
   lastHint = sliceHint;
+}
+
+// ---------- pinch coaching ----------
+
+let pinchCount = 0;
+let wasPinched = false;
+
+/** Live pinch closeness, so the user learns how far to close the fingers. */
+function drawPinch({ visible, mode, pinch = 0 }) {
+  const pinched = mode === 'pinch' || mode === 'pinch-middle';
+  if (pinched && !wasPinched) $('pinch-count').textContent = String(++pinchCount);
+  wasPinched = pinched;
+  const meter = $('pinch-meter');
+  meter.style.width = `${Math.round((visible ? pinch : 0) * 100)}%`;
+  meter.classList.toggle('full', pinched);
+  $('pinch-state').textContent = !visible ? 'No hand' : pinched ? 'Pinched: clicked!' : pinch > 0 ? 'Closing…' : 'Fingers apart';
 }
 
 renderChecklist();

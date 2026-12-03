@@ -59,13 +59,16 @@ export class Tracker {
    * @param {HTMLVideoElement} video
    * @param {number} t monotonically increasing timestamp in ms
    * @param {boolean} [wantFace] false skips the face model this frame (saves ~a third of the work)
-   * @returns {{hand: Array<{x:number,y:number,z:number}>|null, pitch: number|null}}
+   * @returns {{hand: Array<{x:number,y:number,z:number}>|null,
+   *   world: Array<{x:number,y:number,z:number}>|null, pitch: number|null}}
+   *   `world` is the same hand in metres (letterboxing does not affect it).
    */
   detect(video, t, wantFace = true) {
     const frame = this.square.draw(video);
     const handResult = this.hand.detectForVideo(frame, t);
     const raw = handResult.landmarks?.[0];
     const hand = raw ? this.square.unletterbox(raw) : null;
+    const world = raw ? handResult.worldLandmarks?.[0] ?? null : null;
 
     if (!wantFace) {
       this.lastPitch = null;
@@ -74,7 +77,7 @@ export class Tracker {
       const matrix = faceResult.facialTransformationMatrixes?.[0]?.data;
       this.lastPitch = matrix ? pitchFromMatrix(matrix) : null;
     }
-    return { hand, pitch: this.lastPitch };
+    return { hand, world, pitch: this.lastPitch };
   }
 
   close() {

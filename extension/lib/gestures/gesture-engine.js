@@ -1,5 +1,6 @@
 import { OneEuroFilter } from '../one-euro-filter.js';
-import { classifyPose, isOpenHand, measureHand, Pose } from './hand-pose.js';
+import { classifyShape, isOpenHand, measureHand, Pose } from './hand-pose.js';
+import { PinchDetector } from './pinch-detector.js';
 import { HeadTiltScroller } from './head-tilt.js';
 import { PointerZone } from './pointer-zone.js';
 import { SliceDetector } from './slice-detector.js';
@@ -13,7 +14,8 @@ import { normalizeSettings } from '../settings.js';
  * @typedef {{type:'cursor', x:number, y:number, visible:boolean, mode:string,
  *   progress:number, paused:boolean, scrollDir:-1|0|1,
  *   zone:{x:number,y:number,w:number,h:number}|null, hand:{x:number,y:number}|null,
- *   sliceProgress:number, sliceHint:string|null}} CursorEvent
+ *   sliceProgress:number, sliceHint:string|null, pinch:number}} CursorEvent
+ *   (`pinch` is 0..1: how close the fingers are to a click.)
  *   (`zone` and `hand` are camera-frame fractions, mirrored, for drawing a preview.)
  * @typedef {{type:string, x:number, y:number, via:string}} ActionEvent
  *   A gesture's assigned action (click, openInNewTab, closeTab, goBack, ...);
@@ -27,6 +29,7 @@ import { normalizeSettings } from '../settings.js';
  * @typedef {object} Frame
  * @property {number} t timestamp in ms
  * @property {Array<{x:number,y:number,z?:number}>|null} hand 21 landmarks, or null
+ * @property {Array<{x:number,y:number,z:number}>|null} [world] the same in metres (MediaPipe world landmarks)
  * @property {number|null} pitch head pitch in degrees, or null
  */
 
@@ -34,6 +37,7 @@ import { normalizeSettings } from '../settings.js';
 
 /** Poses that freeze the cursor, so the action lands where the user aimed. */
 const LOCKING = new Set([Pose.PINCH, Pose.PINCH_MIDDLE, Pose.TWO]);
+const PINCHES = new Set([Pose.PINCH, Pose.PINCH_MIDDLE]);
 
 /**
  * Turns a stream of tracking frames into browsing gestures.
@@ -59,6 +63,10 @@ export class GestureEngine {
     this.applyHeadAuto();
     this.hand = null;           // smoothed hand position, camera space
     this.sliceState = { fired: false, progress: 0, hint: null };
+    this.pinch = new PinchDetector(config.pinch);
+    this.pinchState = { active: null, started: null, closeness: 0 };
+    this.openCursor = null;     // cursor while the fingers were last apart (click rewind)
+    this.history = [];          // recent {t, x, y} cursor positions
 
     this.paused = false;
     this.lastTrigger = {};      // gesture name -> time it last fired
@@ -151,7 +159,7 @@ export class GestureEngine {
    * @param {Frame} frame
    * @returns {GestureEvent[]}
    */
-  update({ t, hand, pitch }) {
+  update({ t, hand, world = null, pitch }) {
     const dt = this.lastT === null ? 0 : Math.min(t - this.lastT, 100) / 1000;
     this.lastT = t;
     const events = [];
@@ -159,7 +167,7 @@ export class GestureEngine {
     let measured = null;
     let cam = null; // hand position in camera space, mirrored so +x is the user's right
     if (hand) {
-      measured = measureHand(hand);
+      measured = measureHand(hand, world);
       cam = { x: 1 - measured.anchor.x, y: measured.anchor.y };
       this.hand = this.smooth(cam, t);
     } else {
@@ -177,6 +185,7 @@ export class GestureEngine {
 
     this.scrollDir = 0;
     if (!this.paused && this.hand && !this.lockedAt) this.cursor = this.zone.map(this.hand);
+    this.rememberCursor(t);
     if (!this.paused && this.settings.gestures.twoFingerScroll.enabled) this.handScroll(cam, dt, events);
     if (this.isActive('slice')) {
       this.sliceState = this.slice.update(t, cam, measured ? isOpenHand(measured) : false);
@@ -207,12 +216,25 @@ export class GestureEngine {
   /** Debounces per-frame poses: a new pose must hold for `stableFrames` frames. */
   updateStablePose(measured, t) {
     if (!measured) {
+      this.pinch.reset();
+      this.pinchState = { active: null, started: null, closeness: 0 };
       this.pose = null;
       this.candidate = null;
       this.candidateFrames = 0;
       return;
     }
-    const next = classifyPose(measured, this.cfg.pose, this.pose);
+    // Pinches bypass the shape debounce: PinchDetector has its own, and a
+    // pinch must hold steady whatever shape the other fingers make.
+    this.pinchState = this.pinch.update(measured);
+    const pinchPose = { index: Pose.PINCH, middle: Pose.PINCH_MIDDLE }[this.pinchState.active];
+    if (pinchPose || PINCHES.has(this.pose)) {
+      this.pose = pinchPose ?? classifyShape(measured);
+      if (this.pose !== pinchPose) this.poseStart = t;
+      this.candidate = null;
+      this.candidateFrames = 0;
+      return;
+    }
+    const next = classifyShape(measured);
     if (next === this.pose) {
       this.candidate = null;
       this.candidateFrames = 0;
@@ -230,9 +252,7 @@ export class GestureEngine {
     }
     // The very first pose after the hand appears is accepted at once, so the
     // cursor shows up without delay.
-    const isPinch = next === Pose.PINCH || next === Pose.PINCH_MIDDLE;
-    const needed = isPinch ? this.cfg.pose.pinchStableFrames : this.cfg.pose.stableFrames;
-    if (this.pose === null || this.candidateFrames >= needed) {
+    if (this.pose === null || this.candidateFrames >= this.cfg.pose.stableFrames) {
       this.pose = next;
       this.poseStart = t;
       this.candidate = null;
@@ -252,11 +272,36 @@ export class GestureEngine {
     }
     this.holdDone = false;
     this.origin = cam ? { ...cam } : null;
-    this.lockedAt = LOCKING.has(this.pose) ? { ...(this.candidateCursor ?? this.cursor) } : null;
+    let lockAt = this.candidateCursor ?? this.cursor;
+    if (PINCHES.has(this.pose)) lockAt = this.clickPoint(t);
+    this.lockedAt = LOCKING.has(this.pose) ? { ...lockAt } : null;
     if (this.lockedAt) this.cursor = { ...this.lockedAt };
     this.candidateCursor = null;
     if (this.pose === Pose.PINCH) this.trigger('indexPinch', events);
     if (this.pose === Pose.PINCH_MIDDLE) this.trigger('middlePinch', events);
+  }
+
+  /**
+   * Keeps a short cursor history, and the cursor position from while the
+   * fingers were still apart, for clickPoint().
+   */
+  rememberCursor(t) {
+    this.history.push({ t, x: this.cursor.x, y: this.cursor.y });
+    while (this.history.length && t - this.history[0].t > this.cfg.pinch.rewindMs) this.history.shift();
+    if (!this.pinchState.active && this.pinchState.closeness < 0.15) this.openCursor = { t, x: this.cursor.x, y: this.cursor.y };
+  }
+
+  /**
+   * Where a pinch should click. Closing thumb and finger tugs the whole hand
+   * (and the cursor) a little, so use the cursor from just before the fingers
+   * started closing; if that is too old (the hand was half-closed for a
+   * while), use where it was minRewindMs ago.
+   */
+  clickPoint(t) {
+    const { rewindMs, minRewindMs } = this.cfg.pinch;
+    if (this.openCursor && t - this.openCursor.t <= rewindMs) return { x: this.openCursor.x, y: this.openCursor.y };
+    const past = this.history.find((h) => t - h.t <= minRewindMs) ?? this.cursor;
+    return { x: past.x, y: past.y };
   }
 
   /** Joystick scrolling: speed grows with distance from where the two fingers went up. */
@@ -315,6 +360,7 @@ export class GestureEngine {
       hand: this.hand,
       sliceProgress: this.sliceState.progress,
       sliceHint: this.sliceState.hint,
+      pinch: this.pinchState.closeness,
     };
   }
 }

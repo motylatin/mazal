@@ -45,6 +45,11 @@ Head tilt can re-centre itself automatically (Settings → Scrolling), following
 posture while ignoring deliberate tilts. The popup shows tracking speed (frames per second and
 milliseconds per frame); if it is under ~20 fps, clicks will feel slow.
 
+Pinching is tracked on its own, apart from the hand shape, so a relaxed pinch with the other
+fingers curled still clicks. The gap is measured on MediaPipe's 3D world landmarks, so turning
+the hand side-on does not change it. Thumb and finger must open again before the next click,
+and a ring around the cursor closes in as the fingers approach. The click lands where the
+cursor was when the fingers started closing, because closing a pinch tugs the hand.
 Clicks and new-tab taps snap to a link or button within ~30 px of the cursor. The popup opens
 the **practice page**, where you can try every gesture without anything really happening, see
 the camera with your pointing area, and get live feedback on the slice.
