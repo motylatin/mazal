@@ -27,7 +27,12 @@
     '[role="tab"], [role="menuitem"], [role="checkbox"], [onclick], [tabindex]:not([tabindex="-1"])';
   const SLICE_MS = 520;
 
-  const MODE_LABELS = { pinch: 'Click', 'pinch-middle': 'New tab', two: 'Scroll' };
+  /** Short labels for assigned actions (mirrors ACTIONS in lib/settings.js). */
+  const ACTION_LABELS = {
+    click: 'Click', openInNewTab: 'New tab', closeTab: 'Close tab', togglePause: 'Pause',
+    goBack: 'Back', goForward: 'Forward', reload: 'Reload', nextTab: 'Next tab', prevTab: 'Previous tab',
+    newTab: 'New tab',
+  };
 
   const isPractice = () => window.__cameraBrowserPractice === true;
 
@@ -110,7 +115,7 @@
       if (!this.host.isConnected) document.documentElement.appendChild(this.host);
     }
 
-    render({ x, y, visible, mode, progress, paused, scrollDir }) {
+    render({ x, y, visible, mode, progress, paused, scrollDir, holdAction }) {
       this.attach();
       this.cursor.style.display = visible ? 'block' : 'none';
       if (!visible) return;
@@ -120,7 +125,10 @@
       this.cursor.dataset.dir = String(scrollDir ?? 0);
       this.ring.style.strokeDashoffset = `${this.circumference * (1 - progress)}`;
       this.ring.style.display = progress > 0 ? '' : 'none';
-      const label = mode === 'palm' ? (progress > 0.15 ? (paused ? 'Resume' : 'Pause') : null) : MODE_LABELS[mode];
+      let label = mode === 'two' ? 'Scroll' : null;
+      if (holdAction && progress > 0.15) {
+        label = holdAction === 'togglePause' && paused ? 'Resume' : ACTION_LABELS[holdAction];
+      }
       this.label.style.display = label ? 'block' : 'none';
       if (label) this.label.textContent = label;
     }
@@ -330,6 +338,9 @@
         report(event);
         return overlay.slice(toPx(0, event.y).y);
       }
+      default:
+        // Tab-level actions only reach a page when it is the practice page.
+        if (ACTION_LABELS[event.type]) overlay?.toast(`${ACTION_LABELS[event.type]} (practice: nothing happens)`);
     }
     if (event.type !== 'cursor') report(event);
   }

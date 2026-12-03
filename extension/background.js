@@ -1,4 +1,5 @@
-import { DEFAULT_SETTINGS, Msg, Target } from './lib/messages.js';
+import { Msg, Target } from './lib/messages.js';
+import { loadSettings, SETTING_KEYS } from './lib/settings.js';
 
 /**
  * Service worker: owns the offscreen document (where the camera runs),
@@ -105,24 +106,51 @@ async function broadcastToActiveTab(events) {
 const SLICE_ANIMATION_TIMEOUT_MS = 900;
 
 /**
- * Plays the slice animation in the page, then closes the tab. On pages that
+ * Plays the slice animation in the page, then closes the tab (whichever gesture asked for it). On pages that
  * cannot run the animation (chrome:// etc.) the tab closes straight away.
  * The practice page only plays the animation, so practising never closes it.
  */
-async function sliceCloseTab(y) {
-  const tab = await activeTab();
-  if (!tab?.id) return;
-  const animation = sendToTab(tab, [{ type: 'slice', y }]);
+async function sliceCloseTab(tab, { y, via }) {
+  const animation = sendToTab(tab, [{ type: 'slice', y, via }]);
   if (isExtensionPage(tab)) return;
   await Promise.race([animation, new Promise((r) => setTimeout(r, SLICE_ANIMATION_TIMEOUT_MS))]);
   chrome.tabs.remove(tab.id).catch(() => {});
 }
 
+/**
+ * Tab-level actions a gesture can be assigned to. Page-level ones (click,
+ * open link in new tab, scroll) are done by the content script instead.
+ */
+const TAB_ACTIONS = {
+  closeTab: (tab, e) => sliceCloseTab(tab, e),
+  goBack: (tab) => chrome.tabs.goBack(tab.id),
+  goForward: (tab) => chrome.tabs.goForward(tab.id),
+  reload: (tab) => chrome.tabs.reload(tab.id),
+  newTab: (tab) => chrome.tabs.create({ index: tab.index + 1, windowId: tab.windowId }),
+  nextTab: (tab) => switchTab(tab, +1),
+  prevTab: (tab) => switchTab(tab, -1),
+};
+
+async function switchTab(tab, step) {
+  const tabs = await chrome.tabs.query({ windowId: tab.windowId });
+  const i = tabs.findIndex((t) => t.id === tab.id);
+  const next = tabs[(i + step + tabs.length) % tabs.length];
+  if (next) await chrome.tabs.update(next.id, { active: true });
+}
+
 async function handleGestures(events) {
   const forPage = [];
   for (const e of events) {
-    if (e.type === 'closeTab') {
-      sliceCloseTab(e.y);
+    const tabAction = TAB_ACTIONS[e.type];
+    if (tabAction) {
+      const tab = await activeTab();
+      if (!tab?.id) continue;
+      if (isExtensionPage(tab) && e.type !== 'closeTab') {
+        // Practice page: show what would have happened instead of doing it.
+        forPage.push(e);
+      } else {
+        Promise.resolve(tabAction(tab, e)).catch(() => {}); // e.g. no history to go back to
+      }
     } else if (e.type === 'paused') {
       await setStatus({ paused: e.paused });
       forPage.push(e);
@@ -145,10 +173,7 @@ async function openInNewTab(url, sender) {
   });
 }
 
-async function getSettings() {
-  const stored = await chrome.storage.local.get(Object.keys(DEFAULT_SETTINGS));
-  return { ...DEFAULT_SETTINGS, ...stored };
-}
+const getSettings = loadSettings;
 
 // ---------- listeners ----------
 
@@ -190,7 +215,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
 chrome.storage.onChanged.addListener(async (changes, area) => {
   if (area !== 'local') return;
-  if (Object.keys(changes).some((k) => k in DEFAULT_SETTINGS)) {
+  if (Object.keys(changes).some((k) => SETTING_KEYS.includes(k))) {
     sendToOffscreen(Msg.SETTINGS, { settings: await getSettings() });
   }
 });

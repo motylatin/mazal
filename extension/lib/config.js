@@ -12,19 +12,7 @@ export const CONFIG = Object.freeze({
   faceEveryNFrames: 2,
 
   pointer: {
-    /**
-     * Air-mouse zone: only this part of the camera picture maps to the
-     * screen, and it slides along when the hand pushes past its edge.
-     * Width (fraction of frame width) by sensitivity setting 1..5:
-     * smaller zone = less hand travel to cross the screen.
-     */
-    zoneWidthBySensitivity: [0.5, 0.4, 0.32, 0.26, 0.2],
-    /**
-     * GUESS: zone height = width x this, in frame-height units. 0.75 would
-     * give equal sensitivity both ways for a 4:3 camera and a 16:9 screen;
-     * lower means less raising of the hand to reach the top of the page.
-     */
-    zoneHeightRatio: 0.6,
+    // The pointing area's size and pinning are user settings (lib/settings.js).
     /** One-euro filter: lower minCutoff = smoother but laggier when still; higher beta = less lag when moving fast. */
     minCutoff: 1.2,
     beta: 4,
@@ -66,22 +54,26 @@ export const CONFIG = Object.freeze({
   },
 
   slice: {
-    /**
-     * Loosened after the first real try, where the slice never fired.
-     * Horizontal travel needed, as a fraction of the camera frame width...
-     */
-    minDx: 0.2,
-    /** ...within this many ms... */
+    /** The swipe must happen within this many ms. */
     maxMs: 500,
-    /** ...staying roughly level (|dy| <= dx * maxSlope). */
-    maxSlope: 1.0,
-    /** The hand only needs to look open in this share of frames: fingers blur at speed. */
-    minOpenShare: 0.3,
     /** Tracking lost for up to this long mid-swipe (motion blur) does not break the swipe. */
     maxGapMs: 300,
-    /** Accept right-to-left too, so the direction can never be the reason it fails. */
-    bothDirections: true,
-    cooldownMs: 1500,
+    /** Ignore further slices for this long after one fires. */
+    cooldownMs: 2000,
+    /**
+     * Thresholds by the slice sensitivity setting, 1 (strict) .. 5 (easy).
+     * minDx: horizontal travel, fraction of frame width; minOpenShare: share
+     * of frames where the hand must read open (fingers blur at speed);
+     * maxSlope: max |dy| / dx. Version 4 used level 4, which was too easy
+     * to set off by accident; the default is now 2.
+     */
+    levels: [
+      { minDx: 0.4, minOpenShare: 0.6, maxSlope: 0.6 },
+      { minDx: 0.32, minOpenShare: 0.5, maxSlope: 0.7 },
+      { minDx: 0.26, minOpenShare: 0.4, maxSlope: 0.8 },
+      { minDx: 0.2, minOpenShare: 0.3, maxSlope: 1.0 },
+      { minDx: 0.16, minOpenShare: 0.25, maxSlope: 1.1 },
+    ],
   },
 
   head: {

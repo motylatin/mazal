@@ -14,7 +14,8 @@ function sweep(d, { dx, dy = 0, frames, open = () => true, drop = () => false, t
   }
   return { fired, last };
 }
-const fresh = (over = {}) => new SliceDetector({ ...CONFIG.slice, ...over });
+const { levels, ...base } = CONFIG.slice;
+const fresh = (over = {}) => new SliceDetector({ ...base, ...levels[3], direction: 'either', ...over });
 
 test('fires on a fast horizontal swipe, either direction', () => {
   assert.equal(sweep(fresh(), { dx: 0.04, frames: 10 }).fired, 1);
@@ -56,4 +57,10 @@ test('cooldown stops a second slice right after the first', () => {
   assert.equal(sweep(d, { dx: 0.04, frames: 10 }).fired, 1);
   assert.equal(sweep(d, { dx: -0.04, frames: 10, t0: 400, x0: 0.7 }).fired, 0);
   assert.equal(sweep(d, { dx: 0.04, frames: 10, t0: 400 + CONFIG.slice.cooldownMs }).fired, 1);
+});
+
+test('direction setting', () => {
+  assert.equal(sweep(fresh({ direction: 'right' }), { dx: 0.04, frames: 10 }).fired, 1);
+  assert.equal(sweep(fresh({ direction: 'right' }), { dx: -0.04, frames: 10, x0: 0.7 }).fired, 0);
+  assert.equal(sweep(fresh({ direction: 'left' }), { dx: -0.04, frames: 10, x0: 0.7 }).fired, 1);
 });

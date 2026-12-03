@@ -39,3 +39,11 @@ test('resize keeps the zone centred', () => {
   const c = z.map({ x: 0.5, y: 0.5 });
   assert.ok(near(c.x, 0.5) && near(c.y, 0.5));
 });
+
+test('pinned zone clamps instead of moving, and ignores anchoring', () => {
+  const z = new PointerZone(0.4, 0.3);
+  z.pin({ x: 0.1, y: 0.2 });
+  z.anchor({ x: 0.9, y: 0.9 }, { x: 0.5, y: 0.5 });
+  assert.deepEqual(z.map({ x: 0.95, y: 0.05 }), { x: 1, y: 0 });
+  assert.deepEqual(z.rect(), { x: 0.1, y: 0.2, w: 0.4, h: 0.3 });
+});

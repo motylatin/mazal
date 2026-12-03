@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CameraBrowser settings</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>CameraBrowser settings</h1>
+      <p class="sub">Changes apply right away, even while the camera is running.
+        <button id="practice" class="link">Open the practice page</button></p>
+    </header>
+
+    <section class="card">
+      <h2>Gestures</h2>
+      <p>Turn each gesture on or off, and choose what the tap, hold and slice gestures do.</p>
+      <table class="gestures">
+        <thead><tr><th>On</th><th>Gesture</th><th>Does</th></tr></thead>
+        <tbody id="gesture-rows"></tbody>
+      </table>
+      <p class="note" id="pause-note" hidden>No gesture is set to pause / resume. You can still pause from the toolbar button.</p>
+    </section>
+
+    <section class="card">
+      <h2>Pointing area</h2>
+      <p>The box in the camera picture that maps to the screen. Bigger means more hand movement
+         to cross the screen, but steadier aiming.</p>
+      <label class="row">Width <input type="range" id="zoneWidth" min="0.15" max="0.9" step="0.01"><output id="zoneWidth-out"></output></label>
+      <label class="row">Height <input type="range" id="zoneHeight" min="0.1" max="0.9" step="0.01"><output id="zoneHeight-out"></output></label>
+      <label class="check"><input type="checkbox" id="zonePinned"> Pin the area in place</label>
+      <p class="note">Unpinned, the box slides along when your hand pushes past an edge, like an air mouse.
+         Pinned, it stays put, so the same hand position always points at the same spot.
+         Drag the box on the practice page to choose where it is pinned.</p>
+      <button id="resetPin" class="secondary">Center the pinned area</button>
+    </section>
+
+    <section class="card">
+      <h2>Scrolling</h2>
+      <label class="row">Two-finger scroll speed <input type="range" id="scrollSpeed" min="1" max="5" step="1"><output id="scrollSpeed-out"></output></label>
+      <label class="check"><input type="checkbox" id="reverseHead"> Reverse head-tilt direction</label>
+      <button id="recalibrate" class="secondary">Recalibrate head (look straight at the screen)</button>
+    </section>
+
+    <section class="card">
+      <h2>Slice</h2>
+      <label class="row">Sensitivity <input type="range" id="sliceSensitivity" min="1" max="5" step="1"><output id="sliceSensitivity-out"></output></label>
+      <p class="note">1 needs a long, clearly flat swipe. 5 goes off with a short one. Default is 2.</p>
+      <label class="row">Direction
+        <select id="sliceDirection">
+          <option value="either">Either way</option>
+          <option value="right">Left to right only</option>
+          <option value="left">Right to left only</option>
+        </select>
+      </label>
+    </section>
+  </main>
+  <script type="module" src="options.js"></script>
+</body>
+</html>

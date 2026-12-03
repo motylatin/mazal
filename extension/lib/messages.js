@@ -29,12 +29,3 @@ export const Target = Object.freeze({
   BACKGROUND: 'background',
   OFFSCREEN: 'offscreen',
 });
-
-export const DEFAULT_SETTINGS = Object.freeze({
-  headScroll: true,
-  reverseHead: false,
-  /** Cursor sensitivity, 1..5. */
-  sensitivity: 3,
-  /** Two-finger scroll speed, 1..5. */
-  scrollSpeed: 3,
-});

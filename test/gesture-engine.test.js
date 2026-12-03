@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CONFIG } from '../extension/lib/config.js';
 import { GestureEngine } from '../extension/lib/gestures/gesture-engine.js';
+import { DEFAULT_GESTURES } from '../extension/lib/settings.js';
 import { fakeHand, SHAPES } from './fake-hand.js';
 
 const STEP = 33;
@@ -20,8 +21,10 @@ function run(engine, state, shape, ms, extra = {}) {
 
 const types = (events) => events.map((e) => e.type);
 
-function setup(settings) {
-  return { engine: new GestureEngine(CONFIG, { headScroll: false, ...settings }), state: { t: 0 } };
+/** `gestures` entries are merged over the defaults; head tilt is off unless asked for. */
+function setup({ gestures = {}, ...settings } = {}) {
+  const merged = { ...DEFAULT_GESTURES, headTilt: { enabled: false }, ...gestures };
+  return { engine: new GestureEngine(CONFIG, { ...settings, gestures: merged }), state: { t: 0 } };
 }
 
 test('index pinch clicks once, as soon as it is recognised', () => {
@@ -46,15 +49,15 @@ test('click lands where the cursor was before the pinch started, even if the han
   assert.ok(Math.abs(click.x - before.x) < 0.02, `click x ${click.x} vs cursor ${before.x}`);
 });
 
-test('sensitivity magnifies hand movement', () => {
-  const travel = (sensitivity) => {
-    const { engine, state } = setup({ sensitivity });
+test('a smaller pointing area magnifies hand movement', () => {
+  const travel = (zoneWidth) => {
+    const { engine, state } = setup({ zoneWidth });
     run(engine, state, SHAPES.point, 500);
     const a = engine.cursor.x;
     run(engine, state, SHAPES.point, 800, { dx: -0.05 });
     return engine.cursor.x - a;
   };
-  assert.ok(travel(5) > travel(1) * 1.5, `${travel(5)} vs ${travel(1)}`);
+  assert.ok(travel(0.2) > travel(0.5) * 1.5, `${travel(0.2)} vs ${travel(0.5)}`);
 });
 
 test('a slow fist does nothing', () => {
@@ -70,6 +73,7 @@ test('fast left-to-right slice with an open hand closes the tab once', () => {
   // Camera x is mirrored: the user's right is smaller image x.
   for (let i = 0; i < 10; i++) events.push(...run(engine, state, SHAPES.palm, STEP, { dx: -0.04 * i }));
   assert.deepEqual(types(events), ['closeTab']);
+  assert.equal(events[0].via, 'slice');
 });
 
 test('slice slowly or while pointing does nothing', () => {
@@ -88,14 +92,14 @@ test('open palm held still toggles pause, and pause blocks other gestures', () =
   const { engine, state } = setup();
   run(engine, state, SHAPES.point, 200);
   const paused = run(engine, state, SHAPES.palm, CONFIG.palm.holdMs + 200);
-  assert.deepEqual(paused, [{ type: 'paused', paused: true }]);
+  assert.deepEqual(paused, [{ type: 'paused', paused: true, via: 'palmHold' }]);
 
   run(engine, state, SHAPES.point, 200);
   assert.deepEqual(types(run(engine, state, SHAPES.pinch, 300)), []);
   assert.deepEqual(types(run(engine, state, SHAPES.two, 300, { dy: 0.3 })), []);
 
   const resumed = run(engine, state, SHAPES.palm, CONFIG.palm.holdMs + 200);
-  assert.deepEqual(resumed, [{ type: 'paused', paused: false }]);
+  assert.deepEqual(resumed, [{ type: 'paused', paused: false, via: 'palmHold' }]);
 });
 
 test('a moving palm does not pause', () => {
@@ -141,7 +145,7 @@ test('a brief one-frame flicker does not change pose', () => {
 
 test('head tilt scrolls after calibration, respects reverse, and stops when a hand is visible', () => {
   const tilt = (reverseHead, shape = null) => {
-    const { engine, state } = setup({ headScroll: true, reverseHead });
+    const { engine, state } = setup({ reverseHead, gestures: { headTilt: { enabled: true } } });
     state.pitch = 0;
     run(engine, state, null, CONFIG.head.calibrationMs + 100);
     state.pitch = 20;
@@ -169,4 +173,60 @@ test('releasing a pinch does not make the cursor jump', () => {
   run(engine, state, SHAPES.pinch, 300, { dy: 0.05 }); // hand drifts while pinching
   run(engine, state, SHAPES.point, 400, { dy: 0.05 });
   assert.ok(Math.abs(engine.cursor.y - before.y) < 0.03, `${engine.cursor.y} vs ${before.y}`);
+});
+
+test('gestures can be reassigned to other actions', () => {
+  const { engine, state } = setup({
+    gestures: { indexPinch: { enabled: true, action: 'goBack' }, middlePinch: { enabled: true, action: 'nextTab' } },
+  });
+  run(engine, state, SHAPES.point, 300);
+  const [back] = run(engine, state, SHAPES.pinch, 300);
+  assert.equal(back.type, 'goBack');
+  assert.equal(back.via, 'indexPinch');
+  run(engine, state, SHAPES.point, 300);
+  assert.deepEqual(types(run(engine, state, SHAPES.middlePinch, 300)), ['nextTab']);
+});
+
+test('a disabled gesture does nothing', () => {
+  const { engine, state } = setup({
+    gestures: {
+      indexPinch: { enabled: false, action: 'click' },
+      twoFingerScroll: { enabled: false },
+      palmHold: { enabled: false, action: 'togglePause' },
+    },
+  });
+  run(engine, state, SHAPES.point, 300);
+  assert.deepEqual(run(engine, state, SHAPES.pinch, 300), []);
+  run(engine, state, SHAPES.two, 200);
+  assert.deepEqual(run(engine, state, SHAPES.two, 600, { dy: 0.15 }), []);
+  assert.deepEqual(run(engine, state, SHAPES.palm, 2000), []);
+});
+
+test('while paused, only the gesture assigned to pause works', () => {
+  const { engine, state } = setup({ gestures: { indexPinch: { enabled: true, action: 'togglePause' } } });
+  run(engine, state, SHAPES.point, 300);
+  assert.deepEqual(types(run(engine, state, SHAPES.pinch, 300)), ['paused']);
+  run(engine, state, SHAPES.point, 300);
+  assert.deepEqual(types(run(engine, state, SHAPES.middlePinch, 300)), []); // new tab blocked
+  run(engine, state, SHAPES.point, 300);
+  assert.deepEqual(run(engine, state, SHAPES.pinch, 300).map((e) => e.paused), [false]);
+});
+
+test('a pinned pointing area does not follow the hand', () => {
+  const { engine, state } = setup({ zonePinned: true, zonePin: { x: 0.3, y: 0.3 }, zoneWidth: 0.4, zoneHeight: 0.3 });
+  run(engine, state, SHAPES.point, 300, { dx: -0.5 }); // far to the user's right
+  assert.equal(engine.cursor.x, 1);
+  assert.deepEqual(engine.zone.rect(), { x: 0.3, y: 0.3, w: 0.4, h: 0.3 });
+});
+
+test('stricter slice sensitivity needs a longer swipe', () => {
+  const fires = (sliceSensitivity) => {
+    const { engine, state } = setup({ sliceSensitivity });
+    run(engine, state, SHAPES.palm, 200);
+    const events = [];
+    for (let i = 0; i < 10; i++) events.push(...run(engine, state, SHAPES.palm, STEP, { dx: -0.025 * i }));
+    return types(events).includes('closeTab');
+  };
+  assert.equal(fires(5), true);
+  assert.equal(fires(1), false);
 });

@@ -22,16 +22,20 @@ export class SliceDetector {
    * @param {number} cfg.maxSlope max |dy| / dx, so a diagonal wave does not count
    * @param {number} cfg.minOpenShare share of swipe frames where the hand must look open
    * @param {number} cfg.maxGapMs tracking dropouts up to this long do not break a swipe
-   * @param {boolean} cfg.bothDirections also accept right-to-left
+   * @param {'either'|'right'|'left'} cfg.direction 'right' = from the user's left to their right
    * @param {number} cfg.cooldownMs ignore further slices for this long after one fires
    */
   constructor(cfg) {
-    this.cfg = cfg;
-    this.history = [];
+    this.configure(cfg);
     this.lastSeen = -Infinity;
     this.cooldownUntil = -Infinity;
-    this.attempt = null; // best near-miss stats while a swipe is under way
     this.hint = null;
+  }
+
+  /** Swap thresholds (sensitivity / direction changed) without losing the cooldown. */
+  configure(cfg) {
+    this.cfg = cfg;
+    this.reset();
   }
 
   reset() {
@@ -76,7 +80,7 @@ export class SliceDetector {
 
   /** Strongest swipe ending at `pos`, measured from any sample still in the window. */
   bestSwipe(pos) {
-    const { minDx, maxSlope, minOpenShare, bothDirections } = this.cfg;
+    const { minDx, maxSlope, minOpenShare, direction } = this.cfg;
     let best = null;
     const n = this.history.length;
     let openCount = 0;
@@ -85,7 +89,8 @@ export class SliceDetector {
       const s = this.history[i];
       if (s.open) openCount++;
       const signedDx = pos.x - s.x;
-      const dx = bothDirections ? Math.abs(signedDx) : Math.max(0, signedDx);
+      const dx =
+        direction === 'either' ? Math.abs(signedDx) : Math.max(0, direction === 'left' ? -signedDx : signedDx);
       if (dx <= 0) continue;
       const slopeOk = Math.abs(pos.y - s.y) <= dx * maxSlope;
       const openOk = openCount / (n - i) >= minOpenShare;

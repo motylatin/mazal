@@ -3,6 +3,7 @@ import { classifyPose, isOpenHand, measureHand, Pose } from './hand-pose.js';
 import { HeadTiltScroller } from './head-tilt.js';
 import { PointerZone } from './pointer-zone.js';
 import { SliceDetector } from './slice-detector.js';
+import { normalizeSettings } from '../settings.js';
 
 /**
  * Event shapes the engine emits. Coordinates are viewport fractions (0..1),
@@ -14,11 +15,12 @@ import { SliceDetector } from './slice-detector.js';
  *   zone:{x:number,y:number,w:number,h:number}|null, hand:{x:number,y:number}|null,
  *   sliceProgress:number, sliceHint:string|null}} CursorEvent
  *   (`zone` and `hand` are camera-frame fractions, mirrored, for drawing a preview.)
- * @typedef {{type:'click'|'openInNewTab', x:number, y:number}} PointEvent
+ * @typedef {{type:string, x:number, y:number, via:string}} ActionEvent
+ *   A gesture's assigned action (click, openInNewTab, closeTab, goBack, ...);
+ *   `via` names the gesture, x/y is where the cursor was.
  * @typedef {{type:'scroll', dy:number, source:'hand'|'head'}} ScrollEvent
- * @typedef {{type:'paused', paused:boolean}} PausedEvent
- * @typedef {{type:'closeTab', y:number}} CloseTabEvent
- * @typedef {CursorEvent|PointEvent|ScrollEvent|PausedEvent|CloseTabEvent} GestureEvent
+ * @typedef {{type:'paused', paused:boolean, via:string|null}} PausedEvent
+ * @typedef {CursorEvent|ActionEvent|ScrollEvent|PausedEvent} GestureEvent
  */
 
 /**
@@ -28,13 +30,7 @@ import { SliceDetector } from './slice-detector.js';
  * @property {number|null} pitch head pitch in degrees, or null
  */
 
-/**
- * @typedef {object} Settings
- * @property {boolean} [headScroll]
- * @property {boolean} [reverseHead]
- * @property {number} [sensitivity] 1..5, cursor gain
- * @property {number} [scrollSpeed] 1..5, two-finger scroll speed
- */
+/** @typedef {ReturnType<typeof normalizeSettings>} Settings  see lib/settings.js */
 
 /** Poses that freeze the cursor, so the action lands where the user aimed. */
 const LOCKING = new Set([Pose.PINCH, Pose.PINCH_MIDDLE, Pose.TWO]);
@@ -53,12 +49,13 @@ export class GestureEngine {
    */
   constructor(config, settings = {}) {
     this.cfg = config;
-    this.settings = { headScroll: true, reverseHead: false, sensitivity: 3, scrollSpeed: 3, ...settings };
     this.filterX = new OneEuroFilter(config.pointer);
     this.filterY = new OneEuroFilter(config.pointer);
     this.head = new HeadTiltScroller(config.head);
-    this.slice = new SliceDetector(config.slice);
-    this.zone = new PointerZone(...this.zoneSize());
+    this.settings = normalizeSettings(settings);
+    this.slice = new SliceDetector(this.sliceConfig());
+    this.zone = new PointerZone(this.settings.zoneWidth, this.settings.zoneHeight);
+    this.applyPin();
     this.hand = null;           // smoothed hand position, camera space
     this.sliceState = { fired: false, progress: 0, hint: null };
 
@@ -76,17 +73,47 @@ export class GestureEngine {
     this.lastT = null;
   }
 
-  /** @param {Settings} settings */
+  /** @param {Partial<Settings>} settings */
   updateSettings(settings) {
-    Object.assign(this.settings, settings);
-    this.zone.resize(...this.zoneSize());
+    this.settings = normalizeSettings({ ...this.settings, ...settings });
+    this.zone.resize(this.settings.zoneWidth, this.settings.zoneHeight);
+    this.applyPin();
+    this.slice.configure(this.sliceConfig());
   }
 
-  /** @returns {[number, number]} zone width and height for the current sensitivity */
-  zoneSize() {
-    const { zoneWidthBySensitivity: widths, zoneHeightRatio } = this.cfg.pointer;
-    const w = widths[clampIndex(this.settings.sensitivity, widths)];
-    return [w, w * zoneHeightRatio];
+  applyPin() {
+    if (this.settings.zonePinned) this.zone.pin(this.settings.zonePin);
+    else this.zone.unpin();
+  }
+
+  sliceConfig() {
+    const { levels, ...base } = this.cfg.slice;
+    const level = levels[clampIndex(this.settings.sliceSensitivity, levels)];
+    return { ...base, ...level, direction: this.settings.sliceDirection };
+  }
+
+  /**
+   * Whether a gesture should be acted on right now. While paused, only a
+   * gesture assigned to pause/resume works, so the user can always resume.
+   */
+  isActive(name) {
+    const g = this.settings.gestures[name];
+    if (!g?.enabled) return false;
+    return !this.paused || g.action === 'togglePause';
+  }
+
+  /** Runs the action assigned to gesture `name`. */
+  trigger(name, events) {
+    if (!this.isActive(name)) return;
+    const { action } = this.settings.gestures[name];
+    if (!action || action === 'none') return;
+    if (action === 'togglePause') {
+      this.paused = !this.paused;
+      events.push({ type: 'paused', paused: this.paused, via: name });
+      return;
+    }
+    const at = this.lockedAt ?? this.cursor;
+    events.push({ type: action, x: at.x, y: at.y, via: name });
   }
 
   /** @returns {boolean} the new paused state */
@@ -128,16 +155,17 @@ export class GestureEngine {
     if (this.pose !== prevPose) this.onPoseChange(prevPose, t, events, cam);
 
     this.scrollDir = 0;
-    if (!this.paused) {
-      if (this.hand && !this.lockedAt) this.cursor = this.zone.map(this.hand);
-      this.handScroll(cam, dt, events);
+    if (!this.paused && this.hand && !this.lockedAt) this.cursor = this.zone.map(this.hand);
+    if (!this.paused && this.settings.gestures.twoFingerScroll.enabled) this.handScroll(cam, dt, events);
+    if (this.isActive('slice')) {
       this.sliceState = this.slice.update(t, cam, measured ? isOpenHand(measured) : false);
       if (this.sliceState.fired) {
-        events.push({ type: 'closeTab', y: this.cursor.y });
-        this.holdDone = true; // the open hand of a slice must not also pause
+        this.trigger('slice', events);
+        this.holdDone = true; // the open hand of a slice must not also fire the palm hold
       }
     } else {
       this.slice.reset();
+      this.sliceState = { fired: false, progress: 0, hint: null };
     }
     this.runPalmHold(cam, t, events);
     this.headScroll(pitch, dt, events);
@@ -204,9 +232,8 @@ export class GestureEngine {
     this.lockedAt = LOCKING.has(this.pose) ? { ...(this.candidateCursor ?? this.cursor) } : null;
     if (this.lockedAt) this.cursor = { ...this.lockedAt };
     this.candidateCursor = null;
-    if (this.paused) return;
-    if (this.pose === Pose.PINCH) events.push({ type: 'click', ...this.lockedAt });
-    if (this.pose === Pose.PINCH_MIDDLE) events.push({ type: 'openInNewTab', ...this.lockedAt });
+    if (this.pose === Pose.PINCH) this.trigger('indexPinch', events);
+    if (this.pose === Pose.PINCH_MIDDLE) this.trigger('middlePinch', events);
   }
 
   /** Joystick scrolling: speed grows with distance from where the two fingers went up. */
@@ -222,9 +249,9 @@ export class GestureEngine {
     if (dt > 0) events.push({ type: 'scroll', dy: this.scrollDir * speed * dt, source: 'hand' });
   }
 
-  /** Open palm held still toggles pause (also the only thing that works while paused). */
+  /** Open palm held still fires its assigned action (pause / resume by default). */
   runPalmHold(cam, t, events) {
-    if (this.pose !== Pose.PALM || this.holdDone || !cam) return;
+    if (this.pose !== Pose.PALM || this.holdDone || !cam || !this.isActive('palmHold')) return;
     const { holdMs, stillness } = this.cfg.palm;
     if (this.origin && Math.hypot(cam.x - this.origin.x, cam.y - this.origin.y) > stillness) {
       this.origin = { ...cam };
@@ -233,8 +260,7 @@ export class GestureEngine {
     }
     if (t - this.poseStart < holdMs) return;
     this.holdDone = true;
-    this.paused = !this.paused;
-    events.push({ type: 'paused', paused: this.paused });
+    this.trigger('palmHold', events);
   }
 
   headScroll(pitch, dt, events) {
@@ -242,7 +268,7 @@ export class GestureEngine {
     const speed = this.head.update(pitch, this.lastT);
     // Any visible hand turns head scrolling off: the head drifts while the
     // user concentrates on a hand gesture, and two scroll sources fight.
-    const blocked = this.paused || !this.settings.headScroll || this.pose !== null;
+    const blocked = this.paused || !this.settings.gestures.headTilt.enabled || this.pose !== null;
     if (blocked || speed === 0 || dt === 0) return;
     const dy = (this.settings.reverseHead ? -speed : speed) * dt;
     events.push({ type: 'scroll', dy, source: 'head' });
@@ -250,8 +276,8 @@ export class GestureEngine {
 
   /** @returns {CursorEvent} */
   cursorEvent(t) {
-    const palmProgress =
-      this.pose === Pose.PALM && !this.holdDone ? Math.min(1, (t - this.poseStart) / this.cfg.palm.holdMs) : 0;
+    const palmActive = this.pose === Pose.PALM && !this.holdDone && this.isActive('palmHold');
+    const palmProgress = palmActive ? Math.min(1, (t - this.poseStart) / this.cfg.palm.holdMs) : 0;
     return {
       type: 'cursor',
       x: this.cursor.x,
@@ -259,6 +285,7 @@ export class GestureEngine {
       visible: this.pose !== null,
       mode: this.paused && this.pose !== Pose.PALM ? 'paused' : this.pose ?? 'none',
       progress: palmProgress,
+      holdAction: palmActive ? this.settings.gestures.palmHold.action : null,
       paused: this.paused,
       scrollDir: this.scrollDir,
       zone: this.zone.rect(),

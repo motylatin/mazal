@@ -1,4 +1,5 @@
-import { DEFAULT_SETTINGS, Msg } from '../lib/messages.js';
+import { Msg } from '../lib/messages.js';
+import { ACTIONS, GESTURES, loadSettings } from '../lib/settings.js';
 
 const $ = (id) => document.getElementById(id);
 const send = (type) => chrome.runtime.sendMessage({ type });
@@ -33,18 +34,25 @@ async function init() {
   $('pause').addEventListener('click', () => send(Msg.TOGGLE_PAUSE));
   $('recalibrate').addEventListener('click', () => send(Msg.RECALIBRATE));
 
-  const settings = { ...DEFAULT_SETTINGS, ...(await chrome.storage.local.get(Object.keys(DEFAULT_SETTINGS))) };
-  for (const key of Object.keys(DEFAULT_SETTINGS)) {
-    const input = $(key);
-    if (input.type === 'checkbox') {
-      input.checked = settings[key];
-      input.addEventListener('change', () => chrome.storage.local.set({ [key]: input.checked }));
-    } else {
-      input.value = settings[key];
-      input.addEventListener('input', () => chrome.storage.local.set({ [key]: Number(input.value) }));
-    }
-  }
+  renderGestures(await loadSettings());
+  chrome.storage.onChanged.addListener(async (changes, area) => {
+    if (area === 'local') renderGestures(await loadSettings());
+  });
   $('practice').addEventListener('click', () => chrome.tabs.create({ url: 'practice/practice.html' }));
+  $('options').addEventListener('click', () => chrome.runtime.openOptionsPage());
+}
+
+/** Lists the enabled gestures with what each is currently assigned to. */
+function renderGestures({ gestures }) {
+  const items = [];
+  for (const [name, info] of Object.entries(GESTURES)) {
+    const g = gestures[name];
+    if (!g.enabled) continue;
+    const does = info.mappable ? ACTIONS[g.action] : info.fixed;
+    items.push(Object.assign(document.createElement('dt'), { textContent: info.label }));
+    items.push(Object.assign(document.createElement('dd'), { textContent: does }));
+  }
+  $('gesture-list').replaceChildren(...items);
 }
 
 init();

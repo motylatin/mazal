@@ -6,24 +6,31 @@ no video leaves your computer.
 
 ## Gestures
 
-| Gesture | Action |
+Defaults (every gesture can be turned off, and the tap, hold and slice gestures can be
+reassigned in **Settings**):
+
+| Gesture | Default action |
 | --- | --- |
 | ☝️ Index finger up, move hand | Move the on-screen cursor |
 | 👌 Tap thumb + index finger | Click |
 | 🤌 Index up, tap thumb + middle finger | Open the link under the cursor in a new background tab |
-| ✌️ Two fingers up, hold hand above / below where you started | Keep scrolling up / down (joystick) |
-| 🙂 Tilt head down / up | Scroll down / up, only while no hand is in view (can be turned off) |
 | ✋ Hold open palm still (1 s) | Pause / resume camera control |
-| 🔪 Quick flat-hand slice sideways (either direction) | Close the current tab (with a slice animation) |
+| 🔪 Quick flat-hand slice sideways | Close the current tab (with a slice animation) |
+| ✌️ Two fingers up, hold hand above / below where you started | Keep scrolling up / down (joystick) |
+| 🙂 Tilt head down / up | Scroll, only while no hand is in view |
 
-Pointing works like an air mouse: only a small box of the camera picture (the "zone") maps to
-the screen. Pushing past its edge drags the box along while the cursor stays at the screen edge,
-so you can bring your hand back to a comfortable spot at any time. Taking your hand away and
-back keeps the cursor where it was. The practice page shows the camera with the zone drawn on it.
+Assignable actions: click, open link in new tab, close tab, pause / resume, back, forward,
+reload, next / previous tab, new tab, or nothing. While paused, only the gesture assigned to
+pause / resume works.
 
-Clicks and new-tab taps snap to a link or button within ~30 px of the cursor.
-Cursor sensitivity and scroll speed are sliders in the popup. The popup also opens a
-**practice page** where you can try every gesture without opening or closing tabs.
+Pointing works like an air mouse: only a box in the camera picture (the "pointing area") maps
+to the screen. Pushing past its edge drags the box along while the cursor stays at the screen
+edge, so you can bring your hand back to a comfortable spot at any time. Settings can resize
+the box or pin it in place; on the practice page you can drag a pinned box to where you want it.
+
+Clicks and new-tab taps snap to a link or button within ~30 px of the cursor. The popup opens
+the **practice page**, where you can try every gesture without anything really happening, see
+the camera with your pointing area, and get live feedback on the slice.
 `Alt+Shift+C` starts or stops the camera.
 
 ## Install (developer mode)

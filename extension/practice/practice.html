@@ -10,7 +10,7 @@
   <header class="bar">
     <div>
       <h1>Practice</h1>
-      <p class="sub">Try every gesture here. Nothing opens or closes for real on this page.</p>
+      <p class="sub">Try every gesture here. Nothing opens, closes or navigates for real on this page.</p>
     </div>
     <div class="live">
       <span class="live-label">Last gesture</span>
@@ -20,20 +20,8 @@
 
   <main>
     <section class="card checklist">
-      <h2>Your progress</h2>
-      <ul id="checklist">
-        <li data-goal="click">👌 Click (thumb + index)</li>
-        <li data-goal="newtab">🤌 New tab (thumb + middle) on a link</li>
-        <li data-goal="handscroll">✌️ Scroll with two fingers</li>
-        <li data-goal="headscroll">🙂 Scroll by tilting your head</li>
-        <li data-goal="pause">✋ Pause (hold palm still)</li>
-        <li data-goal="resume">✋ Resume (hold palm again)</li>
-        <li data-goal="slice">🔪 Slice sideways</li>
-      </ul>
-      <div class="settings">
-        <label>Cursor sensitivity <input type="range" id="sensitivity" min="1" max="5" step="1"></label>
-        <label>Finger scroll speed <input type="range" id="scrollSpeed" min="1" max="5" step="1"></label>
-      </div>
+      <h2>Your gestures <button id="options" class="link">Change in Settings</button></h2>
+      <ul id="checklist"></ul>
     </section>
 
     <section class="card zone-card">
@@ -46,19 +34,19 @@
         <p class="preview-note" id="preview-note">Starting camera preview…</p>
       </div>
       <div>
-        <h2>Your pointing zone</h2>
-        <p>Only the blue box maps to the screen, so small hand movements reach every corner.
-           When your hand pushes past an edge, the box slides with it (it turns orange) and the cursor
-           stays at the edge of the screen. Bring your hand back toward the middle any time and keep going,
-           like lifting a mouse.</p>
-        <p>Take your hand out of view and put it back anywhere: the cursor continues from where it was.
-           The sensitivity slider changes the size of the box.</p>
+        <h2>Your pointing area</h2>
+        <p>Only the box maps to the screen. Unpinned, it slides along when your hand pushes past an edge
+           (it turns orange) and the cursor stays at the screen edge, like an air mouse.
+           Pinned, it stays put: drag it with the mouse to place it.</p>
+        <label class="row">Width <input type="range" id="zoneWidth" min="0.15" max="0.9" step="0.01"></label>
+        <label class="row">Height <input type="range" id="zoneHeight" min="0.1" max="0.9" step="0.01"></label>
+        <label class="check"><input type="checkbox" id="zonePinned"> Pin the area in place</label>
       </div>
     </section>
 
     <section class="card">
-      <h2>1. Click</h2>
-      <p>Point at a target, then tap thumb and index finger together.</p>
+      <h2>Buttons</h2>
+      <p>Point at a target and use your click gesture.</p>
       <div class="targets">
         <button class="target big" data-count="0">Big</button>
         <button class="target medium" data-count="0">Medium</button>
@@ -68,8 +56,8 @@
     </section>
 
     <section class="card">
-      <h2>2. Open in new tab</h2>
-      <p>Keep your index finger up and tap thumb and <strong>middle</strong> finger together over a link.</p>
+      <h2>Links</h2>
+      <p>Try your new-tab gesture on these (here they only report, nothing opens).</p>
       <ul class="links">
         <li><a href="https://en.wikipedia.org/wiki/Gesture_recognition">Gesture recognition (Wikipedia)</a></li>
         <li><a href="https://developer.mozilla.org/">MDN Web Docs</a></li>
@@ -78,23 +66,16 @@
     </section>
 
     <section class="card">
-      <h2>3. Scroll</h2>
-      <p>Raise index and middle finger. Where your hand is now is the centre: hold it a little lower to keep
-         scrolling down, a little higher to scroll up. Put your hand away and tilt your head to scroll too.</p>
+      <h2>Scroll</h2>
+      <p>Two fingers up: where your hand is now is the centre, hold it lower to keep scrolling down,
+         higher to scroll up. Put your hand away and tilt your head to scroll too.</p>
       <div class="scrollbox" id="scrollbox"></div>
     </section>
 
     <section class="card">
-      <h2>4. Pause and resume</h2>
-      <p>Hold an open palm still for a second. The ring around the cursor fills up, then camera control
-         pauses. Do it again to resume.</p>
-    </section>
-
-    <section class="card">
-      <h2>5. Close tab</h2>
-      <p>With a flat, open hand, swipe quickly sideways across the camera, like slicing fruit
-         (about a fifth of the picture's width is enough). Here the page springs back; on other pages
-         the tab closes. Reopen a closed tab with Ctrl+Shift+T.</p>
+      <h2>Slice</h2>
+      <p>With a flat, open hand, swipe quickly sideways across the camera, like slicing fruit.
+         The sensitivity and direction are in Settings. Here the page springs back instead of closing.</p>
       <div class="meter" aria-label="Slice strength"><div id="slice-meter"></div></div>
       <p class="slice-status"><span id="slice-hand" class="dot"></span> <span id="slice-hint">Swipe to see how close you get.</span></p>
     </section>
