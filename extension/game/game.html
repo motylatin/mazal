@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prism Slash</title>
+  <link rel="stylesheet" href="game.css">
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <canvas id="trail"></canvas>
+  <div id="floats"></div>
+
+  <div id="hud" class="hud" hidden>
+    <div><span id="hud-level"></span> · <span id="hud-progress"></span></div>
+    <div class="score" id="hud-score">0</div>
+    <div class="lives" id="hud-lives" aria-label="Lives"></div>
+  </div>
+
+  <section class="panel" data-panel="menu" hidden>
+    <h1>Prism Slash</h1>
+    <p>Swipe fast through the glowing prisms. Don't touch the spiked mines.
+       Letting a prism fall or hitting a mine costs a life.</p>
+    <p class="small">Swipe with your camera cursor (open hand, quick sideways or up-down strokes) or with the mouse.</p>
+    <div id="levels" class="levels"></div>
+  </section>
+
+  <section class="panel" data-panel="done" hidden>
+    <h1 id="done-title">Level cleared!</h1>
+    <p>Score <strong id="done-score">0</strong></p>
+    <div class="buttons"><button id="btn-next">Next level</button><button data-action="menu" class="ghost">Menu</button></div>
+  </section>
+
+  <section class="panel" data-panel="over" hidden>
+    <h1>Out of lives</h1>
+    <p>Score <strong id="over-score">0</strong></p>
+    <div class="buttons"><button id="btn-retry">Try again</button><button data-action="menu" class="ghost">Menu</button></div>
+  </section>
+
+  <section class="panel" data-panel="won" hidden>
+    <h1>All levels cleared!</h1>
+    <p>Final score <strong id="won-score">0</strong></p>
+    <div class="buttons"><button id="btn-won">Back to menu</button></div>
+  </section>
+
+  <p id="gem-label" class="gem-label" hidden></p>
+  <p id="paused" class="paused" hidden>Paused (hold open palm to resume)</p>
+
+  <script src="../content/content.js"></script>
+  <script type="module" src="game.js"></script>
+</body>
+</html>

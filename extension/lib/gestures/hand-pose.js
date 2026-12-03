@@ -84,7 +84,7 @@ export function measureHand(lm) {
  * @param {string|null} prevPose previous stable pose, for pinch hysteresis
  * @returns {string} one of Pose
  */
-export function classifyPose(m, { pinchOn, pinchOff }, prevPose = null) {
+export function classifyPose(m, { pinchOn, pinchOff, pinchSeparation = 0.75 }, prevPose = null) {
   const { index, middle, ring, pinky, thumb } = m.extended;
   const curled = [index, middle, ring, pinky].filter((e) => !e).length;
 
@@ -101,8 +101,13 @@ export function classifyPose(m, { pinchOn, pinchOff }, prevPose = null) {
   // The index stays up for a middle pinch; that keeps it apart from a click.
   const middlePinch = m.reach.middle && index && m.middlePinchRatio < limit(Pose.PINCH_MIDDLE);
   if (indexPinch && middlePinch) {
-    // The thumb sits between both fingertips: the closer one wins.
-    return m.pinchRatio <= m.middlePinchRatio ? Pose.PINCH : Pose.PINCH_MIDDLE;
+    // The thumb sits between both fingertips. The closer one wins only if it
+    // is clearly closer; otherwise keep an ongoing pinch, or decide nothing.
+    const [near, far] = [m.pinchRatio, m.middlePinchRatio].sort((a, b) => a - b);
+    if (near / far > pinchSeparation) {
+      return prevPose === Pose.PINCH || prevPose === Pose.PINCH_MIDDLE ? prevPose : Pose.NONE;
+    }
+    return m.pinchRatio < m.middlePinchRatio ? Pose.PINCH : Pose.PINCH_MIDDLE;
   }
   if (indexPinch) return Pose.PINCH;
   if (middlePinch) return Pose.PINCH_MIDDLE;

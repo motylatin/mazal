@@ -48,6 +48,10 @@ export const DEFAULT_GESTURES = Object.freeze({
 export const DEFAULT_SETTINGS = Object.freeze({
   gestures: DEFAULT_GESTURES,
   reverseHead: false,
+  /** Re-centre head tilt automatically to follow slow posture changes. */
+  headAutoCalibrate: false,
+  /** How often auto-calibration re-centres, in seconds. */
+  headAutoCalibrateSec: 20,
   /** Two-finger scroll speed, 1..5. */
   scrollSpeed: 3,
   /** Pointing area size, fractions of the camera picture. */

@@ -6,8 +6,12 @@
  * so tuning never means touching the recognition logic.
  */
 export const CONFIG = Object.freeze({
-  /** Target processing rate. ~30 fps is plenty for gestures and keeps CPU sane. */
-  frameIntervalMs: 33,
+  /**
+   * How often to check for a new camera frame when none is ready. Frames are
+   * processed as soon as they arrive (the camera sets the rate, ~30 fps);
+   * the old fixed 33 ms timer added up to a frame of waiting before each one.
+   */
+  pollMs: 4,
   /** Run face tracking every Nth frame; head tilt changes slowly. */
   faceEveryNFrames: 2,
 
@@ -28,6 +32,20 @@ export const CONFIG = Object.freeze({
     pinchOff: 0.42,
     /** Frames a new pose must persist before it counts (flicker filter). */
     stableFrames: 3,
+    /**
+     * Pinches act the moment they are recognised, so they get a shorter
+     * debounce: 2 frames (~65 ms) instead of 3 (~100 ms). Hysteresis and the
+     * separation check below keep that from causing false clicks.
+     */
+    pinchStableFrames: 2,
+    /**
+     * When the thumb is near both the index and middle fingertips, the closer
+     * one must be clearly closer (ratio below this) or it counts as neither,
+     * so a sloppy tap does not click when you meant "new tab" or vice versa.
+     */
+    pinchSeparation: 0.75,
+    /** The same tap gesture cannot fire again within this many ms (double-fire guard). */
+    triggerCooldownMs: 300,
   },
 
   palm: {

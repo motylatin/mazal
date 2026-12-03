@@ -18,6 +18,9 @@ export function pitchFromMatrix(m) {
   return (Math.atan2(m[6], m[10]) * 180) / Math.PI;
 }
 
+/** Minimum resting samples in a period before auto-calibration trusts them. */
+const MIN_REST_SAMPLES = 10;
+
 /**
  * Converts head pitch into a scroll speed relative to a calibrated neutral
  * pose. Calibration matters because "looking straight" depends on where the
@@ -29,11 +32,43 @@ export class HeadTiltScroller {
    */
   constructor(cfg) {
     this.cfg = cfg;
+    this.autoPeriodMs = null;
     this.recalibrate();
+  }
+
+  /**
+   * Auto-calibration: every `periodMs`, move neutral to where the head has
+   * actually been resting. Only samples inside the dead zone count, so a
+   * deliberate tilt (scrolling) is never mistaken for the new "straight";
+   * slow posture drift gets corrected before it starts scrolling the page.
+   * @param {number|null} periodMs null turns it off
+   */
+  setAutoPeriod(periodMs) {
+    this.autoPeriodMs = periodMs;
+    this.resetRest();
+  }
+
+  resetRest() {
+    this.restStart = null;
+    this.restSum = 0;
+    this.restCount = 0;
+  }
+
+  /** Collects resting-head samples and re-centres neutral once per period. */
+  trackRest(offset, timeMs) {
+    this.restStart ??= timeMs;
+    if (Math.abs(offset) < this.cfg.deadZoneDeg) {
+      this.restSum += offset;
+      this.restCount += 1;
+    }
+    if (timeMs - this.restStart < this.autoPeriodMs) return;
+    if (this.restCount >= MIN_REST_SAMPLES) this.neutral += this.restSum / this.restCount;
+    this.resetRest();
   }
 
   /** Re-learn the neutral pose from the next `calibrationMs` of samples. */
   recalibrate() {
+    this.resetRest();
     this.neutral = null;
     this.calibStart = null;
     this.calibSum = 0;
@@ -68,12 +103,14 @@ export class HeadTiltScroller {
     }
 
     const offset = angleDiff(pitchDeg, this.neutral);
+    if (this.autoPeriodMs) this.trackRest(offset, timeMs);
     const past = Math.abs(offset) - this.cfg.deadZoneDeg;
     if (past <= 0) return 0;
     const speed = Math.min(past * this.cfg.speedPerDeg, this.cfg.maxSpeed);
     return Math.sign(offset) * speed;
   }
 }
+
 
 /** Signed difference a - b in degrees, wrapped into [-180, 180). */
 export function angleDiff(a, b) {

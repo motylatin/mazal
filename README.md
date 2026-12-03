@@ -28,6 +28,13 @@ to the screen. Pushing past its edge drags the box along while the cursor stays 
 edge, so you can bring your hand back to a comfortable spot at any time. Settings can resize
 the box or pin it in place; on the practice page you can drag a pinned box to where you want it.
 
+**Prism Slash** (from the popup) is an original slicing game with four levels for practising
+fast, accurate swipes: slice glowing prisms, avoid spiked mines. It works with the mouse too.
+
+Head tilt can re-centre itself automatically (Settings → Scrolling), following slow changes in
+posture while ignoring deliberate tilts. The popup shows tracking speed (frames per second and
+milliseconds per frame); if it is under ~20 fps, clicks will feel slow.
+
 Clicks and new-tab taps snap to a link or button within ~30 px of the cursor. The popup opens
 the **practice page**, where you can try every gesture without anything really happening, see
 the camera with your pointing area, and get live feedback on the slice.

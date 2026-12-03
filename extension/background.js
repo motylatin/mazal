@@ -66,10 +66,24 @@ function updateBadge({ state, paused }) {
 /** Tabs we already tried to inject into, so a restricted page is not retried 30x a second. */
 const injectAttempted = new Set();
 
+/**
+ * The active tab, cached briefly: gestures arrive ~30 times a second, and a
+ * tabs.query per frame adds delay to every cursor move and click. Tab and
+ * window switches clear the cache at once.
+ */
+let activeTabCache = { tab: null, at: 0 };
+const ACTIVE_TAB_TTL_MS = 500;
+
 async function activeTab() {
+  if (activeTabCache.tab && performance.now() - activeTabCache.at < ACTIVE_TAB_TTL_MS) return activeTabCache.tab;
   const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  activeTabCache = { tab, at: performance.now() };
   return tab;
 }
+
+const clearActiveTab = () => (activeTabCache = { tab: null, at: 0 });
+chrome.tabs.onActivated.addListener(clearActiveTab);
+chrome.windows.onFocusChanged.addListener(clearActiveTab);
 
 const EXTENSION_ORIGIN = chrome.runtime.getURL('');
 
@@ -224,8 +238,12 @@ chrome.commands.onCommand.addListener((command) => {
   if (command === 'toggle-camera') toggleCamera();
 });
 
-chrome.tabs.onRemoved.addListener((tabId) => injectAttempted.delete(tabId));
+chrome.tabs.onRemoved.addListener((tabId) => {
+  injectAttempted.delete(tabId);
+  clearActiveTab();
+});
 chrome.tabs.onUpdated.addListener((tabId, info) => {
+  if (tabId === activeTabCache.tab?.id) clearActiveTab(); // url may have changed
   if (info.status === 'loading') injectAttempted.delete(tabId);
 });
 

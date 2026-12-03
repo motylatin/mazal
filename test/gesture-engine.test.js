@@ -230,3 +230,27 @@ test('stricter slice sensitivity needs a longer swipe', () => {
   assert.equal(fires(5), true);
   assert.equal(fires(1), false);
 });
+
+test('a pinch clicks within two frames', () => {
+  const { engine, state } = setup();
+  run(engine, state, SHAPES.point, 300);
+  assert.deepEqual(types(run(engine, state, SHAPES.pinch, STEP * CONFIG.pose.pinchStableFrames)), ['click']);
+});
+
+test('a pinch that flickers off and on does not click twice', () => {
+  const { engine, state } = setup();
+  run(engine, state, SHAPES.point, 300);
+  const events = [
+    ...run(engine, state, SHAPES.pinch, STEP * 3),
+    ...run(engine, state, SHAPES.point, STEP * 3),
+    ...run(engine, state, SHAPES.pinch, STEP * 3),
+  ];
+  assert.deepEqual(types(events), ['click']);
+});
+
+test('the face model is skipped while a hand is in view', () => {
+  const { engine, state } = setup({ gestures: { headTilt: { enabled: true } } });
+  assert.equal(engine.wantsFace(), true);
+  run(engine, state, SHAPES.point, 100);
+  assert.equal(engine.wantsFace(), false);
+});

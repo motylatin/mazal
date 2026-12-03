@@ -6,7 +6,13 @@ const send = (type) => chrome.runtime.sendMessage({ type });
 
 const LABELS = { off: 'Off', loading: 'Starting…', running: 'On', paused: 'Paused', error: 'Error', 'needs-permission': 'Needs camera access' };
 
-function renderStatus({ state = 'off', paused = false, error = null } = {}) {
+function renderStatus({ state = 'off', paused = false, error = null, perf = null } = {}) {
+  const showPerf = state === 'running' && perf;
+  $('perf').hidden = !showPerf;
+  if (showPerf) {
+    const slow = perf.fps < 20 ? ' (slow: clicks will lag; close other heavy tabs or apps)' : '';
+    $('perf').textContent = `Tracking ${perf.fps} fps, ${perf.ms} ms per frame${slow}`;
+  }
   const shown = state === 'running' && paused ? 'paused' : state;
   $('status').textContent = LABELS[shown] ?? shown;
   $('status').dataset.state = shown;
@@ -40,6 +46,7 @@ async function init() {
   });
   $('practice').addEventListener('click', () => chrome.tabs.create({ url: 'practice/practice.html' }));
   $('options').addEventListener('click', () => chrome.runtime.openOptionsPage());
+  $('game').addEventListener('click', () => chrome.tabs.create({ url: 'game/game.html' }));
 }
 
 /** Lists the enabled gestures with what each is currently assigned to. */

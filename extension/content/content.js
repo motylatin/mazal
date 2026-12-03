@@ -117,6 +117,8 @@
 
     render({ x, y, visible, mode, progress, paused, scrollDir, holdAction }) {
       this.attach();
+      // The game draws its own blade while playing.
+      if (window.__cameraBrowserHideCursor) visible = false;
       this.cursor.style.display = visible ? 'block' : 'none';
       if (!visible) return;
       this.cursor.style.left = `${x}px`;
@@ -336,6 +338,7 @@
       case 'slice': {
         overlay ??= new CursorOverlay();
         report(event);
+        if (window.__cameraBrowserNoSliceAnimation) return undefined;
         return overlay.slice(toPx(0, event.y).y);
       }
       default:

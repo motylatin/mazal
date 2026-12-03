@@ -32,3 +32,13 @@ test('open hand: three or more long fingers straight', () => {
   assert.equal(isOpenHand(measureHand(fakeHand(SHAPES.point))), false);
   assert.equal(isOpenHand(measureHand(fakeHand(SHAPES.two))), false);
 });
+
+test('thumb equally close to index and middle fingertips is neither pinch', () => {
+  const m = measureHand(fakeHand(SHAPES.middlePinch));
+  m.pinchRatio = 0.1;
+  m.middlePinchRatio = 0.11;
+  assert.equal(classifyPose(m, CONFIG.pose, null), Pose.NONE);
+  assert.equal(classifyPose(m, CONFIG.pose, Pose.PINCH), Pose.PINCH, 'an ongoing pinch is kept');
+  m.middlePinchRatio = 0.2;
+  assert.equal(classifyPose(m, CONFIG.pose, null), Pose.PINCH);
+});

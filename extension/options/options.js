@@ -8,6 +8,7 @@ const FORMAT = {
   zoneHeight: (v) => `${Math.round(v * 100)}%`,
   scrollSpeed: (v) => String(v),
   sliceSensitivity: (v) => String(v),
+  headAutoCalibrateSec: (v) => `${v} s`,
 };
 
 function gestureRow(name, info, state) {
@@ -55,6 +56,8 @@ function render(settings) {
   }
   $('zonePinned').checked = settings.zonePinned;
   $('reverseHead').checked = settings.reverseHead;
+  $('headAutoCalibrate').checked = settings.headAutoCalibrate;
+  $('headAutoCalibrateSec').disabled = !settings.headAutoCalibrate;
   $('sliceDirection').value = settings.sliceDirection;
 }
 
@@ -68,6 +71,10 @@ $('zonePinned').addEventListener('change', () => saveSettings({ zonePinned: $('z
 $('resetPin').addEventListener('click', async () => {
   const { zoneWidth, zoneHeight } = await loadSettings();
   saveSettings({ zonePin: { x: 0.5 - zoneWidth / 2, y: 0.5 - zoneHeight / 2 } });
+});
+$('headAutoCalibrate').addEventListener('change', () => {
+  $('headAutoCalibrateSec').disabled = !$('headAutoCalibrate').checked;
+  saveSettings({ headAutoCalibrate: $('headAutoCalibrate').checked });
 });
 $('reverseHead').addEventListener('change', () => saveSettings({ reverseHead: $('reverseHead').checked }));
 $('sliceDirection').addEventListener('change', () => saveSettings({ sliceDirection: $('sliceDirection').value }));

@@ -9,13 +9,17 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const pkg = join(root, 'node_modules', '@mediapipe', 'tasks-vision');
+const modules = join(root, 'node_modules');
 const vendor = join(root, 'extension', 'vendor');
 
+// [package dir, file inside it, destination under extension/vendor]
 const COPIES = [
-  ['vision_bundle.mjs', 'vision_bundle.mjs'],
-  ['wasm/vision_wasm_internal.js', 'wasm/vision_wasm_internal.js'],
-  ['wasm/vision_wasm_internal.wasm', 'wasm/vision_wasm_internal.wasm'],
+  ['@mediapipe/tasks-vision', 'vision_bundle.mjs', 'vision_bundle.mjs'],
+  ['@mediapipe/tasks-vision', 'wasm/vision_wasm_internal.js', 'wasm/vision_wasm_internal.js'],
+  ['@mediapipe/tasks-vision', 'wasm/vision_wasm_internal.wasm', 'wasm/vision_wasm_internal.wasm'],
+  // three.js for the slicing game (bundled: MV3 forbids remote code).
+  ['three', 'build/three.module.js', 'three/three.module.js'],
+  ['three', 'build/three.core.js', 'three/three.core.js'],
 ];
 
 const MODELS = {
@@ -35,13 +39,11 @@ async function exists(path) {
 }
 
 async function main() {
-  if (!(await exists(pkg))) {
-    throw new Error('Run `npm install` first (@mediapipe/tasks-vision is missing).');
-  }
-  for (const [from, to] of COPIES) {
+  for (const [pkg, from, to] of COPIES) {
+    if (!(await exists(join(modules, pkg)))) throw new Error(`Run \`npm install\` first (${pkg} is missing).`);
     const dest = join(vendor, to);
     await mkdir(dirname(dest), { recursive: true });
-    await copyFile(join(pkg, from), dest);
+    await copyFile(join(modules, pkg, from), dest);
     console.log(`copied  ${to}`);
   }
   for (const [to, url] of Object.entries(MODELS)) {

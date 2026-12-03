@@ -1,0 +1,431 @@
+import * as THREE from '../vendor/three/three.module.js';
+import { Blade } from './blade.js';
+import { FallingHalves, SparkBurst } from './effects.js';
+import { makeMine, makePrism, shatterPrism } from './entities.js';
+import { LEVELS, LIVES, POINTS } from './levels.js';
+
+/**
+ * Prism Slash: an original slicing game for practising fast, accurate hand
+ * swipes. Glowing prisms are tossed up; swipe the camera cursor through them
+ * and avoid the spiked mines.
+ *
+ * Input comes from the CameraBrowser cursor (content.js re-dispatches it as
+ * `camerabrowser:gesture` events) or from the mouse, so it can be tried
+ * without the camera too.
+ */
+
+// Tell content.js this is an extension practice page (no real tab actions),
+// that the game draws its own blade while playing, and not to play the
+// page-falling animation if the slice gesture fires here.
+window.__cameraBrowserPractice = true;
+window.__cameraBrowserNoSliceAnimation = true;
+chrome.tabs.getCurrent().then((tab) => (window.__cameraBrowserTabId = tab?.id));
+
+const $ = (id) => document.getElementById(id);
+const rand = (a, b) => a + Math.random() * (b - a);
+const randInt = (a, b) => Math.floor(rand(a, b + 1));
+const GRAVITY = 9;
+
+// ---------- three.js scene ----------
+
+const canvas = $('scene');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 100);
+camera.position.z = 12;
+scene.add(new THREE.HemisphereLight(0xbfd8ff, 0x201030, 1.4));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+sun.position.set(3, 6, 8);
+scene.add(sun);
+
+/** Far-away specks for depth. */
+function starfield() {
+  const n = 500;
+  const pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) pos.set([rand(-40, 40), rand(-25, 25), rand(-40, -15)], i * 3);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  return new THREE.Points(g, new THREE.PointsMaterial({ color: 0x8fb4ff, size: 0.08, transparent: true, opacity: 0.7 }));
+}
+const stars = starfield();
+scene.add(stars);
+
+/** Half the visible width / height of the z = 0 play plane, in world units. */
+const view = { halfW: 1, halfH: 1, w: 1, h: 1 };
+
+function resize() {
+  view.w = window.innerWidth;
+  view.h = window.innerHeight;
+  renderer.setSize(view.w, view.h, false);
+  camera.aspect = view.w / view.h;
+  camera.updateProjectionMatrix();
+  view.halfH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.position.z;
+  view.halfW = view.halfH * camera.aspect;
+  trail.width = view.w * devicePixelRatio;
+  trail.height = view.h * devicePixelRatio;
+}
+
+/** World position (z = 0 plane) to screen pixels. */
+const tmp = new THREE.Vector3();
+function toScreen(v) {
+  tmp.copy(v).project(camera);
+  return { x: ((tmp.x + 1) / 2) * view.w, y: ((1 - tmp.y) / 2) * view.h };
+}
+const worldToPx = (units) => (units / view.halfH) * (view.h / 2);
+
+// ---------- blade ----------
+
+const trail = $('trail');
+const trailCtx = trail.getContext('2d');
+const blade = new Blade();
+/** Hits within one swipe, for combos. */
+let swipe = { hits: 0, lastHit: 0 };
+
+function bladeInput(x, y) {
+  const now = performance.now();
+  const seg = blade.add(x, y, now);
+  if (!seg?.cutting) return;
+  if (state.mode === 'playing') cutThrough(seg, now);
+  else if (menuGem && Blade.hits(seg, ...menuGemScreen())) startFromMenuGem(seg);
+}
+
+function drawTrail(now) {
+  blade.prune(now);
+  const ctx = trailCtx;
+  const dpr = devicePixelRatio;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, view.w, view.h);
+  const pts = blade.points;
+  if (pts.length < 2) return;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.shadowColor = '#7fe8ff';
+  ctx.shadowBlur = 18;
+  for (let i = 1; i < pts.length; i++) {
+    const age = (now - pts[i].t) / blade.trailMs;
+    ctx.strokeStyle = `rgba(235,250,255,${Math.max(0, 1 - age)})`;
+    ctx.lineWidth = Math.max(1, 12 * (1 - age));
+    ctx.beginPath();
+    ctx.moveTo(pts[i - 1].x, pts[i - 1].y);
+    ctx.lineTo(pts[i].x, pts[i].y);
+    ctx.stroke();
+  }
+}
+
+// ---------- game state ----------
+
+const state = {
+  mode: 'menu', // menu | playing | levelDone | gameOver | won
+  level: 0,
+  score: 0,
+  sliced: 0,
+  lives: LIVES,
+  spawnTimer: 0,
+  paused: false,
+  unlocked: 1,
+};
+/** Live objects: { obj: THREE.Group, v: Vector3, spin: Vector3, risen: boolean } */
+let flying = [];
+let effects = [];
+
+function spawnWave() {
+  const lvl = LEVELS[state.level];
+  const count = randInt(...lvl.perWave);
+  for (let i = 0; i < count; i++) {
+    const isMine = Math.random() < lvl.mineChance;
+    const obj = isMine ? makeMine() : makePrism({ gold: Math.random() < lvl.goldChance });
+    const x = rand(-view.halfW * 0.6, view.halfW * 0.6);
+    const y = -view.halfH - 1;
+    const peak = rand(-0.1, 0.75) * view.halfH;
+    obj.position.set(x, y, 0);
+    const v = new THREE.Vector3(-x * 0.22 + rand(-0.8, 0.8), Math.sqrt(2 * GRAVITY * (peak - y)), 0);
+    flying.push({ obj, v, spin: new THREE.Vector3(rand(-3, 3), rand(-3, 3), rand(-2, 2)), risen: false });
+    scene.add(obj);
+  }
+}
+
+function removeFlying(entry) {
+  scene.remove(entry.obj);
+  flying = flying.filter((f) => f !== entry);
+}
+
+function cutThrough(seg, now) {
+  if (now - swipe.lastHit > 300) swipe = { hits: 0, lastHit: now };
+  for (const entry of [...flying]) {
+    const p = toScreen(entry.obj.position);
+    const r = worldToPx(entry.obj.userData.radius) * 1.15;
+    if (!Blade.hits(seg, p.x, p.y, r)) continue;
+    if (entry.obj.userData.kind === 'mine') hitMine(entry);
+    else slicePrism(entry, seg, now);
+  }
+}
+
+function slicePrism(entry, seg, now) {
+  const { obj } = entry;
+  // Swipe direction in world space (screen y points down, world y up).
+  const dir = new THREE.Vector3(seg.bx - seg.ax, -(seg.by - seg.ay), 0).normalize();
+  const across = new THREE.Vector3(-dir.y, dir.x, 0);
+  effects.push(new FallingHalves(scene, shatterPrism(obj, across), across, entry.v));
+  effects.push(new SparkBurst(scene, obj.position, obj.userData.color, 45));
+  removeFlying(entry);
+
+  const gold = obj.userData.kind === 'gold';
+  swipe.hits += 1;
+  swipe.lastHit = now;
+  let points = gold ? POINTS.gold : POINTS.prism;
+  if (swipe.hits >= 2) {
+    points += POINTS.comboPerExtra;
+    floatText(`Combo ×${swipe.hits}`, seg.bx, seg.by - 30, 'combo');
+  }
+  state.score += points;
+  state.sliced += 1;
+  floatText(`+${points}`, seg.bx, seg.by, gold ? 'gold' : '');
+  updateHud();
+  if (state.sliced >= LEVELS[state.level].goal) levelComplete();
+}
+
+function hitMine(entry) {
+  effects.push(new SparkBurst(scene, entry.obj.position, 0xff3048, 90, 10));
+  removeFlying(entry);
+  shake();
+  const p = toScreen(entry.obj.position);
+  floatText('Mine!', p.x, p.y, 'bad');
+  loseLife();
+}
+
+function loseLife() {
+  state.lives -= 1;
+  document.body.classList.remove('hurt');
+  void document.body.offsetWidth;
+  document.body.classList.add('hurt');
+  updateHud();
+  if (state.lives <= 0) gameOver();
+}
+
+function shake() {
+  document.body.classList.remove('shake');
+  void document.body.offsetWidth;
+  document.body.classList.add('shake');
+}
+
+function floatText(text, x, y, kind) {
+  const el = Object.assign(document.createElement('div'), { className: `float ${kind}`, textContent: text });
+  el.style.left = `${x}px`;
+  el.style.top = `${y}px`;
+  $('floats').append(el);
+  el.addEventListener('animationend', () => el.remove());
+}
+
+// ---------- flow between screens ----------
+
+function clearField() {
+  for (const f of flying) scene.remove(f.obj);
+  flying = [];
+}
+
+function startLevel(index) {
+  clearField();
+  removeMenuGem();
+  Object.assign(state, { mode: 'playing', level: index, sliced: 0, lives: LIVES, spawnTimer: 0.6 });
+  if (index === 0) state.score = 0;
+  window.__cameraBrowserHideCursor = true;
+  showPanel(null);
+  updateHud();
+  floatText(LEVELS[index].name, view.w / 2, view.h * 0.4, 'title');
+}
+
+function levelComplete() {
+  for (const f of flying) effects.push(new SparkBurst(scene, f.obj.position, 0xffffff, 20, 3));
+  clearField();
+  const last = state.level === LEVELS.length - 1;
+  state.unlocked = Math.max(state.unlocked, Math.min(LEVELS.length, state.level + 2));
+  saveProgress();
+  if (last) {
+    state.mode = 'won';
+    showPanel('won');
+    $('won-score').textContent = state.score;
+    addMenuGem('MENU');
+  } else {
+    state.mode = 'levelDone';
+    $('done-title').textContent = `${LEVELS[state.level].name} cleared!`;
+    $('done-score').textContent = state.score;
+    showPanel('done');
+    addMenuGem('NEXT');
+  }
+}
+
+function gameOver() {
+  clearField();
+  state.mode = 'gameOver';
+  $('over-score').textContent = state.score;
+  showPanel('over');
+  addMenuGem('RETRY');
+}
+
+function toMenu() {
+  clearField();
+  state.mode = 'menu';
+  renderLevelButtons();
+  showPanel('menu');
+  addMenuGem('START');
+}
+
+function showPanel(name) {
+  for (const p of document.querySelectorAll('.panel')) p.hidden = p.dataset.panel !== name;
+  if (name) window.__cameraBrowserHideCursor = false;
+  $('hud').hidden = name === 'menu';
+}
+
+function primaryAction() {
+  if (state.mode === 'menu') startLevel(Math.min(state.unlocked, LEVELS.length) - 1);
+  else if (state.mode === 'levelDone') startLevel(state.level + 1);
+  else if (state.mode === 'gameOver') startLevel(state.level);
+  else if (state.mode === 'won') toMenu();
+}
+
+// ---------- the big prism you slice to start / continue ----------
+
+let menuGem = null;
+
+function addMenuGem(label) {
+  removeMenuGem();
+  menuGem = makePrism();
+  menuGem.scale.setScalar(1.8);
+  menuGem.position.set(0, -view.halfH * 0.55, 0);
+  scene.add(menuGem);
+  $('gem-label').textContent = `Slice to ${label.toLowerCase()}`;
+  $('gem-label').hidden = false;
+}
+
+function removeMenuGem() {
+  if (menuGem) scene.remove(menuGem);
+  menuGem = null;
+  $('gem-label').hidden = true;
+}
+
+function menuGemScreen() {
+  const p = toScreen(menuGem.position);
+  return [p.x, p.y, worldToPx(menuGem.userData.radius * 1.8) * 1.2];
+}
+
+function startFromMenuGem(seg) {
+  const dir = new THREE.Vector3(seg.bx - seg.ax, -(seg.by - seg.ay), 0).normalize();
+  const across = new THREE.Vector3(-dir.y, dir.x, 0);
+  effects.push(new FallingHalves(scene, shatterPrism(menuGem, across), across, new THREE.Vector3()));
+  effects.push(new SparkBurst(scene, menuGem.position, menuGem.userData.color, 70, 8));
+  removeMenuGem();
+  setTimeout(primaryAction, 350);
+}
+
+// ---------- HUD, progress ----------
+
+function updateHud() {
+  const lvl = LEVELS[state.level];
+  $('hud-level').textContent = `Level ${state.level + 1}: ${lvl.name}`;
+  $('hud-progress').textContent = `${Math.min(state.sliced, lvl.goal)} / ${lvl.goal}`;
+  $('hud-score').textContent = state.score;
+  $('hud-lives').textContent = '◆'.repeat(Math.max(0, state.lives)) + '◇'.repeat(Math.max(0, LIVES - state.lives));
+}
+
+function renderLevelButtons() {
+  const wrap = $('levels');
+  wrap.replaceChildren(
+    ...LEVELS.map((lvl, i) => {
+      const b = Object.assign(document.createElement('button'), {
+        className: 'level',
+        textContent: `${i >= state.unlocked ? '🔒 ' : ''}${i + 1}. ${lvl.name}`,
+        disabled: i >= state.unlocked,
+      });
+      b.addEventListener('click', () => startLevel(i));
+      return b;
+    }),
+  );
+}
+
+async function loadProgress() {
+  try {
+    const { gameProgress } = await chrome.storage.local.get('gameProgress');
+    state.unlocked = Math.max(1, Math.min(LEVELS.length, gameProgress?.unlocked ?? 1));
+  } catch {
+    state.unlocked = 1;
+  }
+}
+
+function saveProgress() {
+  chrome.storage.local.set({ gameProgress: { unlocked: state.unlocked } }).catch(() => {});
+}
+
+// ---------- main loop ----------
+
+const clock = new THREE.Clock();
+
+function frame() {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const now = performance.now();
+  const playing = state.mode === 'playing' && !state.paused;
+
+  if (playing) {
+    const lvl = LEVELS[state.level];
+    const gdt = dt * lvl.speed;
+    state.spawnTimer -= dt;
+    if (state.spawnTimer <= 0) {
+      spawnWave();
+      state.spawnTimer = lvl.spawnEvery * rand(0.8, 1.2);
+    }
+    for (const entry of [...flying]) {
+      entry.v.y -= GRAVITY * gdt;
+      entry.obj.position.addScaledVector(entry.v, gdt);
+      entry.obj.rotation.x += entry.spin.x * gdt;
+      entry.obj.rotation.y += entry.spin.y * gdt;
+      if (entry.obj.position.y > -view.halfH) entry.risen = true;
+      if (entry.risen && entry.obj.position.y < -view.halfH - 1.5) {
+        removeFlying(entry);
+        if (entry.obj.userData.kind !== 'mine' && state.mode === 'playing') {
+          floatText('Missed', toScreen(entry.obj.position).x, view.h - 40, 'bad');
+          loseLife();
+        }
+      }
+      if (entry.obj.userData.kind === 'mine') {
+        entry.obj.userData.core.material.color.setHSL(0.98, 1, 0.45 + 0.15 * Math.sin(now / 90));
+      }
+    }
+  }
+  if (menuGem) {
+    menuGem.rotation.y += dt * 0.8;
+    menuGem.rotation.x += dt * 0.3;
+    menuGem.position.y = -view.halfH * 0.55 + Math.sin(now / 600) * 0.25;
+  }
+  if (!state.paused) effects = effects.filter((e) => e.update(dt));
+  stars.rotation.z += dt * 0.01;
+
+  renderer.render(scene, camera);
+  drawTrail(now);
+  requestAnimationFrame(frame);
+}
+
+// ---------- input ----------
+
+window.addEventListener('camerabrowser:gesture', ({ detail: e }) => {
+  if (e.type === 'cursor' && e.visible && !e.paused) bladeInput(e.x * view.w, e.y * view.h);
+  if (e.type === 'paused') {
+    state.paused = e.paused;
+    $('paused').hidden = !e.paused;
+  }
+});
+window.addEventListener('pointermove', (e) => bladeInput(e.clientX, e.clientY));
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') toMenu();
+  if (e.key === 'Enter' && state.mode !== 'playing') primaryAction();
+});
+$('btn-next').addEventListener('click', primaryAction);
+$('btn-retry').addEventListener('click', primaryAction);
+$('btn-won').addEventListener('click', primaryAction);
+for (const b of document.querySelectorAll('[data-action="menu"]')) b.addEventListener('click', toMenu);
+window.addEventListener('resize', resize);
+
+resize();
+await loadProgress();
+toMenu();
+frame();

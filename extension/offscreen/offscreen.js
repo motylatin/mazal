@@ -1,3 +1,5 @@
+// First, so MediaPipe's startup chatter never reaches the Errors page.
+import '../lib/quiet-mediapipe-logs.js';
 import { CONFIG } from '../lib/config.js';
 import { GestureEngine } from '../lib/gestures/gesture-engine.js';
 import { Msg, Target } from '../lib/messages.js';
@@ -29,24 +31,54 @@ async function openCamera() {
 /**
  * Processing loop. Uses setTimeout rather than requestAnimationFrame because
  * an offscreen document is never rendered, so animation frames never fire.
+ * Polls briefly for new frames and processes each one as soon as it lands,
+ * which keeps the delay between the camera and a click as short as possible.
  */
 function loop(tracker, engine) {
   let lastT = -1;
   let lastVideoTime = -1;
+  const perf = new PerfMeter();
   const tick = () => {
     const started = performance.now();
-    if (video.readyState >= 2 && video.currentTime !== lastVideoTime) {
+    const fresh = video.readyState >= 2 && video.currentTime !== lastVideoTime;
+    if (fresh) {
       lastVideoTime = video.currentTime;
       // MediaPipe requires strictly increasing timestamps.
       const t = Math.max(started, lastT + 1);
       lastT = t;
-      const { hand, pitch } = tracker.detect(video, t);
+      const { hand, pitch } = tracker.detect(video, t, engine.wantsFace());
       send(Msg.GESTURES, { events: engine.update({ t, hand, pitch }) });
+      const report = perf.frame(started, performance.now());
+      if (report) reportStatus({ perf: report });
     }
-    const spent = performance.now() - started;
-    setTimeout(tick, Math.max(0, CONFIG.frameIntervalMs - spent));
+    setTimeout(tick, fresh ? 0 : CONFIG.pollMs);
   };
   tick();
+}
+
+/**
+ * Rolling processing stats, reported once a second so the popup can show
+ * whether the computer keeps up (slow tracking = slow clicks).
+ */
+class PerfMeter {
+  constructor() {
+    this.windowStart = performance.now();
+    this.frames = 0;
+    this.busyMs = 0;
+  }
+
+  /** @returns {{fps:number, ms:number}|null} a report once per second */
+  frame(start, end) {
+    this.frames += 1;
+    this.busyMs += end - start;
+    const elapsed = end - this.windowStart;
+    if (elapsed < 1000) return null;
+    const report = { fps: Math.round((this.frames * 1000) / elapsed), ms: Math.round(this.busyMs / this.frames) };
+    this.windowStart = end;
+    this.frames = 0;
+    this.busyMs = 0;
+    return report;
+  }
 }
 
 async function main() {

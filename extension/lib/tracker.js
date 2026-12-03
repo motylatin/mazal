@@ -1,5 +1,6 @@
 import { FaceLandmarker, FilesetResolver, HandLandmarker } from '../vendor/vision_bundle.mjs';
 import { pitchFromMatrix } from './gestures/head-tilt.js';
+import { SquareFrame } from './square-frame.js';
 
 const VENDOR = new URL('../vendor/', import.meta.url).href;
 
@@ -16,6 +17,7 @@ export class Tracker {
     this.faceEvery = faceEvery;
     this.frame = 0;
     this.lastPitch = null;
+    this.square = new SquareFrame();
   }
 
   /**
@@ -56,14 +58,19 @@ export class Tracker {
   /**
    * @param {HTMLVideoElement} video
    * @param {number} t monotonically increasing timestamp in ms
+   * @param {boolean} [wantFace] false skips the face model this frame (saves ~a third of the work)
    * @returns {{hand: Array<{x:number,y:number,z:number}>|null, pitch: number|null}}
    */
-  detect(video, t) {
-    const handResult = this.hand.detectForVideo(video, t);
-    const hand = handResult.landmarks?.[0] ?? null;
+  detect(video, t, wantFace = true) {
+    const frame = this.square.draw(video);
+    const handResult = this.hand.detectForVideo(frame, t);
+    const raw = handResult.landmarks?.[0];
+    const hand = raw ? this.square.unletterbox(raw) : null;
 
-    if (this.frame++ % this.faceEvery === 0) {
-      const faceResult = this.face.detectForVideo(video, t);
+    if (!wantFace) {
+      this.lastPitch = null;
+    } else if (this.frame++ % this.faceEvery === 0) {
+      const faceResult = this.face.detectForVideo(frame, t);
       const matrix = faceResult.facialTransformationMatrixes?.[0]?.data;
       this.lastPitch = matrix ? pitchFromMatrix(matrix) : null;
     }

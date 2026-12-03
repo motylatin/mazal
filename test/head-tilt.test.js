@@ -38,3 +38,18 @@ test('neutral near 180 degrees calibrates correctly', () => {
   for (let t = 0; t <= CONFIG.head.calibrationMs; t += 50) s.update(t % 100 ? 178 : -178, t);
   assert.equal(s.update(179, 2000), 0);
 });
+
+test('auto-calibration follows slow drift but not deliberate tilts', () => {
+  const s = new HeadTiltScroller(CONFIG.head);
+  s.setAutoPeriod(5000);
+  let t = 0;
+  for (; t <= CONFIG.head.calibrationMs; t += 50) s.update(0, t);
+  // Posture drifts 5° (inside the dead zone) for a while: neutral follows.
+  for (const end = t + 6000; t < end; t += 50) s.update(5, t);
+  assert.ok(Math.abs(s.neutral - 5) < 1, `neutral ${s.neutral}`);
+  // A long deliberate tilt (well past the dead zone) does not move neutral.
+  const before = s.neutral;
+  for (const end = t + 6000; t < end; t += 50) s.update(30, t);
+  assert.equal(s.neutral, before);
+  assert.ok(s.update(30, t) > 0, 'still scrolling');
+});

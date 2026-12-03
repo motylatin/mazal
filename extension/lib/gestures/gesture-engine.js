@@ -56,10 +56,12 @@ export class GestureEngine {
     this.slice = new SliceDetector(this.sliceConfig());
     this.zone = new PointerZone(this.settings.zoneWidth, this.settings.zoneHeight);
     this.applyPin();
+    this.applyHeadAuto();
     this.hand = null;           // smoothed hand position, camera space
     this.sliceState = { fired: false, progress: 0, hint: null };
 
     this.paused = false;
+    this.lastTrigger = {};      // gesture name -> time it last fired
     this.cursor = { x: 0.5, y: 0.5 };
     this.pose = null;           // stable pose, null when no hand
     this.candidate = null;      // pose waiting to become stable
@@ -79,6 +81,12 @@ export class GestureEngine {
     this.zone.resize(this.settings.zoneWidth, this.settings.zoneHeight);
     this.applyPin();
     this.slice.configure(this.sliceConfig());
+    this.applyHeadAuto();
+  }
+
+  applyHeadAuto() {
+    const { headAutoCalibrate, headAutoCalibrateSec } = this.settings;
+    this.head.setAutoPeriod(headAutoCalibrate ? headAutoCalibrateSec * 1000 : null);
   }
 
   applyPin() {
@@ -107,6 +115,10 @@ export class GestureEngine {
     if (!this.isActive(name)) return;
     const { action } = this.settings.gestures[name];
     if (!action || action === 'none') return;
+    // A pose flickering off and on again must not fire twice.
+    const last = this.lastTrigger[name] ?? -Infinity;
+    if (this.lastT - last < this.cfg.pose.triggerCooldownMs) return;
+    this.lastTrigger[name] = this.lastT;
     if (action === 'togglePause') {
       this.paused = !this.paused;
       events.push({ type: 'paused', paused: this.paused, via: name });
@@ -124,6 +136,15 @@ export class GestureEngine {
 
   recalibrateHead() {
     this.head.recalibrate();
+  }
+
+  /**
+   * Whether the tracker should run face detection on the next frame. Head
+   * tilt is ignored while a hand is in view, so skipping the face model then
+   * makes hand frames (and clicks) faster.
+   */
+  wantsFace() {
+    return this.settings.gestures.headTilt.enabled && this.pose === null && !this.paused;
   }
 
   /**
@@ -209,7 +230,9 @@ export class GestureEngine {
     }
     // The very first pose after the hand appears is accepted at once, so the
     // cursor shows up without delay.
-    if (this.pose === null || this.candidateFrames >= this.cfg.pose.stableFrames) {
+    const isPinch = next === Pose.PINCH || next === Pose.PINCH_MIDDLE;
+    const needed = isPinch ? this.cfg.pose.pinchStableFrames : this.cfg.pose.stableFrames;
+    if (this.pose === null || this.candidateFrames >= needed) {
       this.pose = next;
       this.poseStart = t;
       this.candidate = null;

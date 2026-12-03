@@ -15,6 +15,7 @@ h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: v
 .status[data-state="paused"] { color: var(--warn); }
 .status[data-state="error"] { color: var(--err); }
 .error { color: var(--err); margin: 8px 0 0; }
+.perf { color: var(--muted); font-size: 12px; margin: 4px 0 0; }
 .row { display: flex; gap: 8px; margin: 12px 0; }
 button { font: inherit; padding: 7px 12px; border-radius: 6px; border: 1px solid var(--line); background: transparent; color: var(--fg); cursor: pointer; }
 button:disabled { opacity: .5; cursor: default; }
