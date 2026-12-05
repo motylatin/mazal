@@ -4,6 +4,7 @@ import { PinchDetector } from './pinch-detector.js';
 import { HeadTiltScroller } from './head-tilt.js';
 import { PointerZone } from './pointer-zone.js';
 import { SliceDetector } from './slice-detector.js';
+import { ShapeRecognizer, pathLength } from './shape-recognizer.js';
 import { normalizeSettings } from '../settings.js';
 
 /**
@@ -25,7 +26,9 @@ import { normalizeSettings } from '../settings.js';
  *   `via` names the gesture, x/y is where the cursor was.
  * @typedef {{type:'scroll', dy:number, source:'hand'|'head'}} ScrollEvent
  * @typedef {{type:'paused', paused:boolean, via:string|null}} PausedEvent
- * @typedef {CursorEvent|ActionEvent|ScrollEvent|PausedEvent} GestureEvent
+ * @typedef {{type:'shapeDrawn', name:string|null, score:number}} ShapeEvent
+ *   An air shape was finished; `name` is null when it matched nothing well enough.
+ * @typedef {CursorEvent|ActionEvent|ScrollEvent|PausedEvent|ShapeEvent} GestureEvent
  */
 
 /**
@@ -42,6 +45,8 @@ import { normalizeSettings } from '../settings.js';
 /** Poses that freeze the cursor, so the action lands where the user aimed. */
 const LOCKING = new Set([Pose.PINCH, Pose.PINCH_MIDDLE, Pose.TWO]);
 const PINCHES = new Set([Pose.PINCH, Pose.PINCH_MIDDLE]);
+/** Recognised shape name -> the gesture setting it fires. */
+const SHAPE_GESTURES = { circle: 'shapeCircle', left: 'shapeLeft', right: 'shapeRight' };
 
 /**
  * Turns a stream of tracking frames into browsing gestures.
@@ -68,10 +73,13 @@ export class GestureEngine {
     this.hand = null;           // smoothed hand position, camera space
     this.label = null;          // classifier label for this frame
     this.sliceState = { fired: false, progress: 0, hint: null };
-    this.pinch = new PinchDetector(config.pinch);
+    this.pinch = new PinchDetector(this.pinchConfig());
     this.pinchState = { active: null, started: null, closeness: 0 };
+    this.lostSince = null;      // when the hand was last lost (pinch grace)
     this.openCursor = null;     // cursor while the fingers were last apart (click rewind)
     this.history = [];          // recent {t, x, y} cursor positions
+    this.shapes = new ShapeRecognizer(Object.keys(SHAPE_GESTURES));
+    this.stroke = [];           // hand path while the pen pose is held
 
     this.paused = false;
     this.lastTrigger = {};      // gesture name -> time it last fired
@@ -94,6 +102,7 @@ export class GestureEngine {
     this.zone.resize(this.settings.zoneWidth, this.settings.zoneHeight);
     this.applyPin();
     this.slice.configure(this.sliceConfig());
+    this.pinch.configure(this.pinchConfig());
     this.applyHeadAuto();
   }
 
@@ -105,6 +114,11 @@ export class GestureEngine {
   applyPin() {
     if (this.settings.zonePinned) this.zone.pin(this.settings.zonePin);
     else this.zone.unpin();
+  }
+
+  pinchConfig() {
+    const { levels, ...base } = this.cfg.pinch;
+    return { ...base, ...levels[clampIndex(this.settings.pinchSensitivity, levels)] };
   }
 
   sliceConfig() {
@@ -170,6 +184,19 @@ export class GestureEngine {
     this.lastT = t;
     const events = [];
 
+    // Tracking often drops for a frame or two as thumb and finger meet. A
+    // short loss keeps the pinch detector's state (so the hand coming back
+    // pinched is neither a second click nor an unarmed miss), and a pinch in
+    // progress stays frozen through it.
+    const grace = this.cfg.pinch.lostGraceMs;
+    if (hand) {
+      if (this.lostSince !== null && t - this.lostSince > grace) this.pinch.reset();
+      this.lostSince = null;
+    } else {
+      this.lostSince ??= t;
+      if (PINCHES.has(this.pose) && t - this.lostSince <= grace) return [this.cursorEvent(t)];
+    }
+
     let measured = null;
     let cam = null; // hand position in camera space, mirrored so +x is the user's right
     if (hand) {
@@ -204,6 +231,7 @@ export class GestureEngine {
       this.sliceState = { fired: false, progress: 0, hint: null };
     }
     this.runPalmHold(cam, t, events);
+    if (this.pose === Pose.PEN && this.hand && this.shapesWanted()) this.recordStroke();
     this.headScroll(pitch, dt, events);
 
     events.unshift(this.cursorEvent(t));
@@ -222,7 +250,6 @@ export class GestureEngine {
   /** Debounces per-frame poses: a new pose must hold for `stableFrames` frames. */
   updateStablePose(measured, t) {
     if (!measured) {
-      this.pinch.reset();
       this.pinchState = { active: null, started: null, closeness: 0 };
       this.pose = null;
       this.candidate = null;
@@ -282,6 +309,7 @@ export class GestureEngine {
     if (LOCKING.has(prevPose) && !LOCKING.has(this.pose) && this.hand) {
       this.zone.anchor(this.hand, this.cursor);
     }
+    if (prevPose === Pose.PEN) this.finishStroke(events);
     this.holdDone = false;
     this.origin = cam ? { ...cam } : null;
     let lockAt = this.candidateCursor ?? this.cursor;
@@ -289,8 +317,10 @@ export class GestureEngine {
     this.lockedAt = LOCKING.has(this.pose) ? { ...lockAt } : null;
     if (this.lockedAt) this.cursor = { ...this.lockedAt };
     this.candidateCursor = null;
-    if (this.pose === Pose.PINCH) this.trigger('indexPinch', events);
-    if (this.pose === Pose.PINCH_MIDDLE) this.trigger('middlePinch', events);
+    // Only a fresh pinch acts; a pinch resumed after a tracking drop does not.
+    const fresh = this.pinchState.started !== null;
+    if (fresh && this.pose === Pose.PINCH) this.trigger('indexPinch', events);
+    if (fresh && this.pose === Pose.PINCH_MIDDLE) this.trigger('middlePinch', events);
   }
 
   /**
@@ -314,6 +344,28 @@ export class GestureEngine {
     if (this.openCursor && t - this.openCursor.t <= rewindMs) return { x: this.openCursor.x, y: this.openCursor.y };
     const past = this.history.find((h) => t - h.t <= minRewindMs) ?? this.cursor;
     return { x: past.x, y: past.y };
+  }
+
+  /** Whether any air shape gesture is on (otherwise the pen pose draws nothing). */
+  shapesWanted() {
+    return Object.values(SHAPE_GESTURES).some((name) => this.isActive(name));
+  }
+
+  recordStroke() {
+    this.stroke.push({ x: this.hand.x, y: this.hand.y });
+    if (this.stroke.length > this.cfg.shapes.maxPoints) this.stroke.shift();
+  }
+
+  /** The pen pose ended: recognise what was drawn and fire its gesture. */
+  finishStroke(events) {
+    const stroke = this.stroke;
+    this.stroke = [];
+    if (!this.shapesWanted() || pathLength(stroke) < this.cfg.shapes.minLength) return;
+    const match = this.shapes.recognize(stroke);
+    if (!match) return;
+    const ok = match.score >= this.cfg.shapes.minScore && this.isActive(SHAPE_GESTURES[match.name]);
+    events.push({ type: 'shapeDrawn', name: ok ? match.name : null, score: match.score });
+    if (ok) this.trigger(SHAPE_GESTURES[match.name], events);
   }
 
   /** Joystick scrolling: speed grows with distance from where the two fingers went up. */

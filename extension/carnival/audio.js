@@ -1,4 +1,6 @@
+import { Music } from '../shared/music.js';
 import { Sfx } from '../shared/sfx.js';
+import { carnivalSong } from './music.js';
 
 /**
  * ZzFX layers (see shared/sfx.js) that add bite to some synth sounds:
@@ -22,6 +24,8 @@ const ZZ_LEVEL = 0.3;
 export class CarnivalAudio {
   constructor() {
     this.zz = new Sfx(ZZ, () => ({ ctx: this.ensure(), out: this.sfx }), ZZ_LEVEL);
+    /** Tone.js version of the waltz; the plain scheduler below is the fallback. */
+    this.song = new Music(() => ({ ctx: this.ensure(), out: this.music }), carnivalSong);
     this.ctx = null;
     this.muted = false;
     this.musicOn = false;
@@ -179,6 +183,10 @@ export class CarnivalAudio {
     if (this.musicOn) return;
     const ctx = this.ensure();
     this.musicOn = true;
+    if (Music.available()) {
+      this.song.start();
+      return;
+    }
     this.nextNote = ctx.currentTime + 0.1;
     this.step = 0;
     this.timer = setInterval(() => this.schedule(), 50);
@@ -186,6 +194,7 @@ export class CarnivalAudio {
 
   stopMusic() {
     this.musicOn = false;
+    this.song.stop();
     clearInterval(this.timer);
   }
 

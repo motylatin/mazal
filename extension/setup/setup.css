@@ -111,3 +111,13 @@ button.secondary { padding: 6px 12px; border-radius: 6px; border: 1px solid var(
   .row { grid-template-columns: 1fr 48px; }
   .row input, .row select { grid-column: 1 / 2; }
 }
+
+/* Pinch test */
+.pinch-arena { position: relative; height: 280px; margin: 12px 0; border: 2px dashed var(--line, #8884); border-radius: 12px; transition: background .2s; }
+.pinch-arena[data-flash="hit"] { background: #2e7d3230; }
+.pinch-arena[data-flash="off"], .pinch-arena[data-flash="phantom"] { background: #c6282830; }
+.pinch-arena-msg { position: absolute; left: 12px; right: 12px; bottom: 4px; margin: 0; text-align: center; opacity: .8; pointer-events: none; }
+.pinch-target { position: absolute; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 6px #fff8; cursor: pointer; }
+.pinch-results table { border-collapse: collapse; margin-top: 6px; font-size: 13px; }
+.pinch-results th, .pinch-results td { padding: 3px 8px; border-bottom: 1px solid #8883; text-align: center; }
+.pinch-advice { font-weight: 600; }

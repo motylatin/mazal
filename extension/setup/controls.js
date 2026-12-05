@@ -14,6 +14,7 @@ const SLIDERS = {
   zoneHeight: (v) => `${Math.round(v * 100)}%`,
   scrollSpeed: (v) => String(v),
   sliceSensitivity: (v) => String(v),
+  pinchSensitivity: (v) => String(v),
   headAutoCalibrateSec: (v) => `${v} s`,
 };
 

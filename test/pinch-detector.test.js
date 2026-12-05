@@ -12,6 +12,9 @@ const hand = (index, middle = 1.2) => ({
 });
 
 const feed = (d, ratios) => ratios.map((r) => d.update(hand(r)));
+/** A pointing hand: middle finger curled, so only the index gap can arm the detector. */
+const pointing = (r) => ({ ...hand(r), reach: { middle: false } });
+const feedPointing = (d, ratios) => ratios.map((r) => d.update(pointing(r)));
 
 test('a touch must last two frames, then fires once', () => {
   const d = new PinchDetector(CONFIG.pinch);
@@ -22,14 +25,14 @@ test('a touch must last two frames, then fires once', () => {
 test('wobbling inside the hysteresis band keeps one pinch', () => {
   const d = new PinchDetector(CONFIG.pinch);
   // 0.38 is above "on" but below "off": still pinched.
-  const out = feed(d, [0.2, 0.2, 0.38, 0.2, 0.38, 0.38, 0.2]);
+  const out = feed(d, [1, 0.2, 0.2, 0.38, 0.2, 0.38, 0.38, 0.2]);
   assert.equal(out.filter((o) => o.started).length, 1);
   assert.ok(out.slice(2).every((o) => o.active === 'index'));
 });
 
 test('one frame apart is not a release; two frames are', () => {
   const d = new PinchDetector(CONFIG.pinch);
-  const flicker = feed(d, [0.2, 0.2, 0.6, 0.2, 0.2]);
+  const flicker = feed(d, [1, 0.2, 0.2, 0.6, 0.2, 0.2]);
   assert.equal(flicker.filter((o) => o.started).length, 1);
   const again = feed(d, [0.6, 0.6, 0.2, 0.2]);
   assert.deepEqual(again.map((o) => o.started), [null, null, null, 'index']);
@@ -98,4 +101,72 @@ test('the click lands where the cursor was when the fingers started closing', ()
   }
   assert.ok(click, 'clicked');
   assert.ok(Math.abs(click.x - aimed.x) < 0.02, `click ${click.x} vs aimed ${aimed.x}`);
+});
+
+// ---------- v17: arming, quick taps, tracking drops ----------
+
+test('a hand that shows up already pinched does not click', () => {
+  const d = new PinchDetector(CONFIG.pinch);
+  assert.equal(feedPointing(d, [0.2, 0.2, 0.2, 0.2]).filter((o) => o.started).length, 0);
+  // Opening first arms it.
+  assert.equal(feedPointing(d, [1, 0.2, 0.2]).filter((o) => o.started).length, 1);
+});
+
+test('a quick tap seen for one frame only still clicks', () => {
+  const d = new PinchDetector(CONFIG.pinch);
+  const out = feed(d, [1, 0.1, 1, 1]);
+  assert.deepEqual(out.map((o) => o.started), [null, 'index', null, null]);
+});
+
+test('a half release that never really opens does not click again', () => {
+  const d = new PinchDetector(CONFIG.pinch);
+  const { off, armMargin } = CONFIG.pinch;
+  const half = off + armMargin / 2; // released, but not re-armed
+  const out = feedPointing(d, [1, 0.2, 0.2, half, half, 0.2, 0.2, 0.2]);
+  assert.equal(out.filter((o) => o.started).length, 1);
+  assert.equal(feedPointing(d, [1, 1, 0.2, 0.2]).filter((o) => o.started).length, 1);
+});
+
+test('a looser sensitivity level clicks at a wider gap', () => {
+  const { levels, ...base } = CONFIG.pinch;
+  const strict = new PinchDetector({ ...base, ...levels[0] });
+  const easy = new PinchDetector({ ...base, ...levels[4] });
+  const gap = (levels[0].on + levels[4].on) / 2;
+  assert.equal(feed(strict, [1, gap, gap, gap]).filter((o) => o.started).length, 0);
+  assert.equal(feed(easy, [1, gap, gap, gap]).filter((o) => o.started).length, 1);
+});
+
+test('engine: losing the hand for a frame mid-pinch is not a second click', () => {
+  const s = setup();
+  for (let i = 0; i < 10; i++) step(s, fakeHand(SHAPES.point));
+  const out = [];
+  for (let i = 0; i < 4; i++) out.push(...actions(step(s, fakeHand(SHAPES.pinch))));
+  out.push(...actions(step(s, null)), ...actions(step(s, null)));
+  for (let i = 0; i < 4; i++) out.push(...actions(step(s, fakeHand(SHAPES.pinch))));
+  assert.deepEqual(out, ['click']);
+});
+
+test('engine: losing the hand just as the fingers meet still clicks', () => {
+  const s = setup();
+  for (let i = 0; i < 10; i++) step(s, fakeHand(SHAPES.point));
+  const out = [...actions(step(s, null)), ...actions(step(s, null))];
+  for (let i = 0; i < 4; i++) out.push(...actions(step(s, fakeHand(SHAPES.pinch))));
+  assert.deepEqual(out, ['click']);
+});
+
+test('engine: a hand returning pinched after a long absence does not click', () => {
+  const s = setup();
+  for (let i = 0; i < 10; i++) step(s, fakeHand(SHAPES.point));
+  for (let i = 0; i < 30; i++) step(s, null); // ~1 s gone
+  const out = [];
+  for (let i = 0; i < 6; i++) out.push(...actions(step(s, fakeHand(SHAPES.pinch))));
+  assert.deepEqual(out, []);
+});
+
+test('engine: the pinch sensitivity setting picks the thresholds', () => {
+  const s = setup();
+  s.engine.updateSettings({ pinchSensitivity: 5 });
+  assert.equal(s.engine.pinch.cfg.on, CONFIG.pinch.levels[4].on);
+  s.engine.updateSettings({ pinchSensitivity: 1 });
+  assert.equal(s.engine.pinch.cfg.off, CONFIG.pinch.levels[0].off);
 });

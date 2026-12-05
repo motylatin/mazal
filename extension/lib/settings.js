@@ -34,6 +34,9 @@ export const GESTURES = Object.freeze({
   slice: { label: '🔪 Quick flat-hand slice', mappable: true },
   twoFingerScroll: { label: '✌️ Two fingers up, hold above / below', mappable: false, fixed: 'Scroll' },
   headTilt: { label: '🙂 Tilt head (no hand in view)', mappable: false, fixed: 'Scroll' },
+  shapeCircle: { label: '⭕ Air shape: circle (🤟 to draw)', mappable: true },
+  shapeLeft: { label: '◀ Air shape: < (🤟 to draw)', mappable: true },
+  shapeRight: { label: '▶ Air shape: > (🤟 to draw)', mappable: true },
 });
 
 export const DEFAULT_GESTURES = Object.freeze({
@@ -43,6 +46,10 @@ export const DEFAULT_GESTURES = Object.freeze({
   slice: { enabled: true, action: 'closeTab' },
   twoFingerScroll: { enabled: true },
   headTilt: { enabled: true },
+  // Off until the user tries them, so a stray hand shape never navigates.
+  shapeCircle: { enabled: false, action: 'reload' },
+  shapeLeft: { enabled: false, action: 'goBack' },
+  shapeRight: { enabled: false, action: 'goForward' },
 });
 
 export const DEFAULT_SETTINGS = Object.freeze({
@@ -65,6 +72,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   zonePinned: false,
   /** Top-left of the pinned area, or null to pin wherever it currently is. */
   zonePin: null,
+  /** Pinch sensitivity, 1 (fingers must really touch) .. 5 (a near touch clicks). */
+  pinchSensitivity: 3,
   /** Slice sensitivity, 1 (strict) .. 5 (easy). */
   sliceSensitivity: 2,
   /** 'either' | 'right' (user's left to right) | 'left'. */

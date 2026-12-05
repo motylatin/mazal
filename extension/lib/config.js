@@ -46,16 +46,46 @@ export const CONFIG = Object.freeze({
    * knuckle), measured in 3D world landmarks.
    */
   pinch: {
-    /** GUESS: fingers count as touching below this gap. */
+    /** GUESS: fingers count as touching below this gap (sensitivity level 3). */
     on: 0.3,
     /** GUESS: and as released only above this one (hysteresis). */
     off: 0.45,
+    /**
+     * GUESS: a finger is "armed" (may click) only after its gap has been
+     * above this, with the fingertip out. A thumb sweeping past the index as
+     * a fist opens, or a hand entering the frame already pinched, never
+     * clicks. Kept just above `off` so a release has to be a real opening.
+     */
+    armMargin: 0.05,
+    /**
+     * Pinch sensitivity levels (setting 1 strict .. 5 easy) replace on / off.
+     * GUESS: spread around the v8-v16 default (level 3).
+     */
+    levels: [
+      { on: 0.22, off: 0.36 },
+      { on: 0.26, off: 0.4 },
+      { on: 0.3, off: 0.45 },
+      { on: 0.34, off: 0.5 },
+      { on: 0.38, off: 0.55 },
+    ],
     /** GUESS: the cursor's pinch ring starts to show below this gap. */
     approach: 0.8,
     /** Frames the touch must last before it clicks (~65 ms). */
     stableFrames: 2,
+    /**
+     * GUESS: a gap below `on` times this clicks on its first frame. A quick
+     * tap is often closed for one frame only, and a gap this small is no
+     * wobble around the threshold.
+     */
+    deepFactor: 0.6,
     /** Frames the fingers must stay apart before the pinch counts as released. */
     releaseFrames: 2,
+    /**
+     * GUESS: tracking often drops for a frame or two while pinching (the
+     * fingers hide each other). A pinch survives a loss this short, so the
+     * hand coming back still pinched is not a second click.
+     */
+    lostGraceMs: 250,
     /**
      * When the thumb is near both the index and middle fingertips, the closer
      * one must be clearly closer (ratio below this) or it counts as neither,
@@ -65,10 +95,35 @@ export const CONFIG = Object.freeze({
     /**
      * The click lands where the cursor was when the fingers started closing,
      * if that was at most this long ago (closing a pinch tugs the hand).
+     * GUESS: v8-v16 used 500 ms, which put clicks made while moving too far back.
      */
-    rewindMs: 500,
+    rewindMs: 300,
     /** Fallback rewind when the approach was not seen (a very fast pinch). */
     minRewindMs: 120,
+  },
+
+  /** Pinch test on the Settings page (setup/pinch-trial.js). */
+  pinchTest: {
+    /** Targets to click in the aiming round. */
+    targets: 10,
+    /** Length of the "point around, don't pinch" round. */
+    stillMs: 15000,
+    /**
+     * GUESS: closeness (0..1, the cursor's pinch ring) at or above this, then
+     * falling to `nearOff` without a click, counts as a pinch that was missed.
+     */
+    nearOn: 0.85,
+    nearOff: 0.3,
+  },
+
+  /** Air shapes (gestures/shape-recognizer.js): drawn while holding the 🤟 pen pose. */
+  shapes: {
+    /** GUESS: a match must score at least this (0..1) to count. */
+    minScore: 0.55,
+    /** GUESS: strokes shorter than this (frame fraction) are ignored, so a still pen pose draws nothing. */
+    minLength: 0.08,
+    /** Strokes are capped at this many points (~4 s at 30 fps); older points drop off. */
+    maxPoints: 120,
   },
 
   palm: {

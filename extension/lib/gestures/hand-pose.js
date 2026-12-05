@@ -26,6 +26,7 @@ export const Pose = Object.freeze({
   TWO: 'two',         // index + middle up, ring + pinky down: scroll mode
   PALM: 'palm',       // all five fingers spread: pause / resume
   FIST: 'fist',       // all fingers curled: no action, but must not be mistaken for a pinch
+  PEN: 'pen',         // index + pinky up (🤟 / 🤘): draw an air shape while held
 });
 
 const FINGERS = [
@@ -89,13 +90,14 @@ export function measureHand(lm, world = null) {
 
 /**
  * The hand's shape, ignoring pinches (PinchDetector handles those).
- * @returns {string} FIST, PALM, TWO, POINT or NONE
+ * @returns {string} FIST, PALM, TWO, PEN, POINT or NONE
  */
 export function classifyShape(m) {
   const { index, middle, ring, pinky, thumb } = m.extended;
   if (!index && !middle && !ring && !pinky && !thumb) return Pose.FIST;
   if (index && middle && ring && pinky && thumb) return Pose.PALM;
   if (index && middle && !ring && !pinky) return Pose.TWO;
+  if (index && !middle && !ring && pinky) return Pose.PEN;
   if (index && !middle && !ring && !pinky) return Pose.POINT;
   return Pose.NONE;
 }
@@ -109,6 +111,7 @@ export const MODEL_SHAPES = Object.freeze({
   Open_Palm: Pose.PALM,
   Victory: Pose.TWO,
   Pointing_Up: Pose.POINT,
+  ILoveYou: Pose.PEN,
 });
 
 /**

@@ -284,3 +284,28 @@ test('cursor events carry the classifier label only while a hand is visible', ()
   assert.deepEqual(engine.update({ t: 0, hand: fakeHand(SHAPES.two), label, pitch: null })[0].label, label);
   assert.equal(engine.update({ t: 33, hand: null, label, pitch: null })[0].label, null);
 });
+
+test('air shapes: drawing a circle in the pen pose fires its action when the gesture is on', () => {
+  const draw = (gestures) => {
+    const { engine, state } = setup({ gestures });
+    run(engine, state, SHAPES.point, 200);
+    const events = [];
+    for (let i = 0; i <= 40; i++) {
+      const a = (i / 40) * Math.PI * 2;
+      events.push(...run(engine, state, { index: true, pinky: true }, STEP, { dx: Math.cos(a) * 0.08, dy: Math.sin(a) * 0.08 }));
+    }
+    events.push(...run(engine, state, SHAPES.point, 200));
+    return events;
+  };
+  const on = draw({ shapeCircle: { enabled: true, action: 'reload' } });
+  assert.equal(on.find((e) => e.type === 'shapeDrawn')?.name, 'circle');
+  assert.deepEqual(on.filter((e) => e.type === 'reload').map((e) => e.via), ['shapeCircle']);
+  assert.deepEqual(draw({}).filter((e) => e.type === 'shapeDrawn' || e.type === 'reload'), [], 'off by default');
+});
+
+test('air shapes: holding the pen pose still draws nothing', () => {
+  const { engine, state } = setup({ gestures: { shapeCircle: { enabled: true, action: 'reload' } } });
+  run(engine, state, SHAPES.point, 200);
+  const events = [...run(engine, state, { index: true, pinky: true }, 1500), ...run(engine, state, SHAPES.point, 200)];
+  assert.deepEqual(events.filter((e) => e.type === 'shapeDrawn' || e.type === 'reload'), []);
+});

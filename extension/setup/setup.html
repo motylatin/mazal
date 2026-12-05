@@ -86,6 +86,19 @@
           <button class="target small" data-count="0">Small</button>
           <a class="target-link" href="#clicked">a text link</a>
         </div>
+        <h3 id="pinch-test">Pinch test</h3>
+        <label class="row">Pinch sensitivity <input type="range" id="pinchSensitivity" min="1" max="5" step="1"><output id="pinchSensitivity-out"></output></label>
+        <p class="note">Lower: thumb and finger must really touch (fewer accidental clicks). Higher: a near touch
+           already clicks (fewer missed pinches).</p>
+        <p>Measure how well clicking works for you: pinch on 10 dots, then point around for 15 seconds without
+           pinching. Run it again after changing the sensitivity to compare.</p>
+        <button id="pinch-test-start" class="secondary">Start pinch test</button>
+        <div id="pinch-arena" class="pinch-arena" hidden>
+          <p id="pinch-arena-msg" class="pinch-arena-msg"></p>
+          <button id="pinch-target" class="pinch-target" aria-label="Pinch target"></button>
+        </div>
+        <div id="pinch-results" class="pinch-results" hidden></div>
+
         <p>Use your new-tab gesture on these links (here they only report, nothing opens):</p>
         <ul class="links">
           <li><a href="https://en.wikipedia.org/wiki/Gesture_recognition">Gesture recognition (Wikipedia)</a></li>
@@ -124,8 +137,18 @@
            on the left. Here the page springs back instead of closing.</p>
       </section>
 
+      <section class="card" id="shapes">
+        <h2>5. Air shapes</h2>
+        <p>Draw a shape in the air to run an action. Turn the shapes on and pick their actions in section 1
+           (they start off, so a stray hand never navigates by accident).</p>
+        <h3>Try it</h3>
+        <p>Make the 🤟 sign (index and little finger up), draw a circle, a &lt; or a &gt; about the size of your face,
+           then relax your hand. The cursor turns orange while you draw.</p>
+        <p class="note" id="shape-result" role="status">Nothing drawn yet.</p>
+      </section>
+
       <section class="card" id="backup">
-        <h2>5. Back up settings</h2>
+        <h2>6. Back up settings</h2>
         <p>Save your settings (and game prizes) to a file, and load them again after installing a new version or on another computer.</p>
         <div class="buttons">
           <button id="export" class="secondary">Save settings to a file</button>

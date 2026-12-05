@@ -3,6 +3,7 @@ import { ACTIONS, loadSettings } from '../lib/settings.js';
 import { bindBackup } from './backup.js';
 import { bindControls, markTried, renderControls } from './controls.js';
 import { Monitor } from './monitor.js';
+import { PinchTest } from './pinch-test.js';
 
 /**
  * Settings and practice in one page: each setting sits next to a place to
@@ -20,6 +21,13 @@ chrome.tabs.getCurrent().then((tab) => (window.__cameraBrowserTabId = tab?.id));
 
 const $ = (id) => document.getElementById(id);
 const monitor = new Monitor();
+const pinchTest = new PinchTest({
+  start: $('pinch-test-start'),
+  arena: $('pinch-arena'),
+  target: $('pinch-target'),
+  msg: $('pinch-arena-msg'),
+  results: $('pinch-results'),
+});
 /** Gestures recognised on this page, ticked in the gesture table. */
 const tried = new Set();
 
@@ -34,6 +42,9 @@ function tick(name) {
   markTried(name);
 }
 
+/** How air shapes are named on this page. */
+const SHAPE_NAMES = { circle: '⭕ Circle', left: '◀ <', right: '▶ >' };
+
 let lastShown = '';
 function show(text) {
   if (text === lastShown) return;
@@ -42,6 +53,7 @@ function show(text) {
 }
 
 window.addEventListener('camerabrowser:gesture', ({ detail: e }) => {
+  pinchTest.onGesture(e);
   switch (e.type) {
     case 'cursor':
       monitor.update(e);
@@ -61,6 +73,13 @@ window.addEventListener('camerabrowser:gesture', ({ detail: e }) => {
     case 'paused':
       show(e.paused ? 'Paused' : 'Resumed');
       break;
+    case 'shapeDrawn': {
+      const pct = `${Math.round(e.score * 100)}%`;
+      const text = e.name ? `${SHAPE_NAMES[e.name]} recognised (${pct})` : `Not recognised (best match ${pct})`;
+      $('shape-result').textContent = text;
+      show(e.name ? `Air shape: ${SHAPE_NAMES[e.name]}` : 'Air shape not recognised');
+      return;
+    }
     case 'slice':
       show('Close tab (page springs back here)');
       monitor.sliceRecognised(e.via === 'slice' ? 'Slice recognised!' : 'Close tab');

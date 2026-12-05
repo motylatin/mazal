@@ -1,6 +1,7 @@
 import * as THREE from '../vendor/three/three.module.js';
 import { Glow } from '../shared/glow.js';
 import { Juice } from '../shared/juice.js';
+import { Particles } from '../shared/particles.js';
 import * as TWEEN from '../vendor/tween/tween.esm.js';
 import { Sfx } from '../shared/sfx.js';
 import { Blade } from './blade.js';
@@ -48,6 +49,7 @@ sun.position.set(3, 6, 8);
 scene.add(sun);
 const glow = new Glow(renderer, scene, camera, GLOW);
 const juice = new Juice(TWEEN);
+const particles = new Particles(scene);
 const sfx = new Sfx(SOUNDS);
 
 /** Far-away specks for depth. */
@@ -179,7 +181,10 @@ function slicePrism(entry, seg, now) {
   const dir = new THREE.Vector3(seg.bx - seg.ax, -(seg.by - seg.ay), 0).normalize();
   const across = new THREE.Vector3(-dir.y, dir.x, 0);
   effects.push(new FallingHalves(scene, shatterPrism(obj, across), across, entry.v));
-  effects.push(new SparkBurst(scene, obj.position, obj.userData.color, 45));
+  effects.push(new SparkBurst(scene, obj.position, obj.userData.color, 20));
+  // Streaking sparks fly out along the cut, with a soft flash of the gem's colour.
+  particles.sparks(obj.position, obj.userData.color, { count: obj.userData.kind === 'gold' ? 60 : 36 });
+  particles.puff(obj.position, obj.userData.color, { count: 6, size: 1.4, life: 0.3 });
   removeFlying(entry);
 
   const gold = obj.userData.kind === 'gold';
@@ -203,7 +208,9 @@ function slicePrism(entry, seg, now) {
 }
 
 function hitMine(entry) {
-  effects.push(new SparkBurst(scene, entry.obj.position, 0xff3048, 90, 10));
+  effects.push(new SparkBurst(scene, entry.obj.position, 0xff3048, 40, 10));
+  particles.sparks(entry.obj.position, 0xff6a20, { count: 80, speed: 13, life: 0.7, size: 0.32 });
+  particles.puff(entry.obj.position, 0xff3048, { count: 12, size: 2.2, life: 0.5 });
   removeFlying(entry);
   shake();
   sfx.play('mine');
@@ -337,6 +344,7 @@ function startFromMenuGem(seg) {
   const across = new THREE.Vector3(-dir.y, dir.x, 0);
   effects.push(new FallingHalves(scene, shatterPrism(menuGem, across), across, new THREE.Vector3()));
   effects.push(new SparkBurst(scene, menuGem.position, menuGem.userData.color, 70, 8));
+  particles.sparks(menuGem.position, menuGem.userData.color, { count: 70, speed: 12 });
   removeMenuGem();
   sfx.play('slice', { pitch: 0.8 });
   setTimeout(primaryAction, 350);
@@ -423,7 +431,10 @@ function frame() {
     menuGem.rotation.x += dt * 0.3;
     menuGem.position.y = -view.halfH * 0.55 + Math.sin(now / 600) * 0.25;
   }
-  if (!state.paused) effects = effects.filter((e) => e.update(dt));
+  if (!state.paused) {
+    effects = effects.filter((e) => e.update(dt));
+    particles.update(dt);
+  }
   stars.rotation.z += dt * 0.01;
 
   juice.update();

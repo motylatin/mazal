@@ -18,6 +18,7 @@
 
   const PAGE_GESTURES = 'page-gestures';
   const OPEN_IN_NEW_TAB = 'open-in-new-tab';
+  const FRAME_CLICK = 'frame-click';
   /** Hide the cursor if frames stop arriving (camera off, tab switched). */
   const STALE_MS = 400;
   /** How far from the cursor (px) to look for a link or button: fingers are not precise. */
@@ -57,6 +58,7 @@
           .cursor[data-mode="pinch"] { background: rgba(26,115,232,.95); transform: scale(.75); }
           .cursor[data-mode="pinch-middle"] { background: rgba(147,52,230,.95); transform: scale(.75); }
           .cursor[data-mode="palm"]  { background: rgba(255,255,255,.6); }
+          .cursor[data-mode="pen"]   { background: rgba(255,170,0,.9); transform: scale(.8); }
           .cursor[data-mode="paused"] { background: rgba(120,120,120,.5); border-style: dashed; }
           .cursor[data-mode="two"] {
             width: 30px; height: 56px; margin: -28px 0 0 -15px; border-radius: 15px;
@@ -168,7 +170,7 @@
         this.pinchRing.style.transform = `scale(${(2.2 - 1.2 * pinch).toFixed(3)})`;
         this.pinchRing.style.opacity = String(Math.min(1, 0.25 + pinch));
       }
-      let label = mode === 'two' ? 'Scroll' : null;
+      let label = { two: 'Scroll', pen: 'Drawing a shape' }[mode] ?? null;
       if (holdAction && progress > 0.15) {
         label = holdAction === 'togglePause' && paused ? 'Resume' : ACTION_LABELS[holdAction];
       }
@@ -306,22 +308,177 @@
   const toPx = (fx, fy) => ({ x: fx * window.innerWidth, y: fy * window.innerHeight });
 
   /**
-   * Finds the nearest element matching `selector` around (x, y), so a cursor
-   * that lands a few pixels off a link still hits it.
-   * @returns {{el: Element, x: number, y: number}|null}
+   * The deepest element at (x, y), looking inside open shadow roots. Plain
+   * elementFromPoint stops at a web component's host, so buttons inside
+   * components never got the click.
    */
-  function findTarget(x, y, selector) {
+  function deepElementFromPoint(root, x, y) {
+    let el = root.elementFromPoint(x, y);
+    while (el?.shadowRoot) {
+      const inner = el.shadowRoot.elementFromPoint(x, y);
+      if (!inner || inner === el) break;
+      el = inner;
+    }
+    return el;
+  }
+
+  /** Element.closest() that keeps climbing out of shadow roots to their hosts. */
+  function closestDeep(el, selector) {
+    while (el) {
+      const hit = el.closest(selector);
+      if (hit) return hit;
+      el = el.getRootNode()?.host ?? null;
+    }
+    return null;
+  }
+
+  /**
+   * Whether a click on `el` likely does something: a known control, or
+   * anything showing the hand cursor. Sites often make plain divs clickable
+   * with JavaScript and only the cursor style gives them away.
+   */
+  function looksClickable(el) {
+    if (closestDeep(el, CLICKABLE)) return true;
+    try {
+      return getComputedStyle(el).cursor === 'pointer';
+    } catch {
+      return false;
+    }
+  }
+
+  const isFrame = (el) => el?.tagName === 'IFRAME' || el?.tagName === 'FRAME';
+
+  /**
+   * Finds the nearest element around (x, y) that passes `test`, so a cursor
+   * that lands a few pixels off a link still hits it. What is right under
+   * the cursor always wins, and an iframe there is never snapped away from.
+   * @param {(el: Element) => Element|boolean|null} test
+   * @returns {{el: Element, hit: Element, x: number, y: number}|null}
+   *   `el` the deepest element at the point (where real events start), `hit` what passed
+   */
+  function findTarget(x, y, test, root = document) {
     for (const r of SNAP_RADII) {
       const steps = r === 0 ? 1 : 8;
       for (let i = 0; i < steps; i++) {
         const a = (i / steps) * 2 * Math.PI;
         const px = x + r * Math.cos(a);
         const py = y + r * Math.sin(a);
-        const el = document.elementFromPoint(px, py)?.closest(selector);
-        if (el) return { el, x: px, y: py };
+        const el = deepElementFromPoint(root, px, py);
+        if (!el) continue;
+        if (r === 0 && isFrame(el)) return { el, hit: el, x: px, y: py };
+        const hit = test(el);
+        if (hit) return { el, hit: hit === true ? el : hit, x: px, y: py };
       }
     }
     return null;
+  }
+
+  const findLink = (x, y) => findTarget(x, y, (el) => closestDeep(el, 'a[href]'))?.hit ?? null;
+
+  const FOCUSABLE =
+    'a[href], button, input, select, textarea, summary, iframe, [tabindex], [contenteditable=""], [contenteditable="true"]';
+
+  /**
+   * Plays the events a real mouse click produces, in order and with
+   * coordinates and button state: hover, pointerdown / mousedown, focus,
+   * pointerup / mouseup, click. Sites listen to different ones (menus open
+   * on pointerdown, React reads click coordinates, some check `buttons`); a
+   * bare el.click() reached only some of them. Events start at the deepest
+   * element and bubble out of shadow roots (`composed`).
+   *
+   * They are still untrusted (isTrusted false): nothing an extension can do
+   * from a page changes that without the debugger API, and the few sites
+   * that insist on trusted events will ignore them.
+   */
+  function dispatchClick(el, x, y) {
+    const view = el.ownerDocument.defaultView ?? window;
+    const mouse = {
+      bubbles: true, cancelable: true, composed: true, view,
+      clientX: x, clientY: y, screenX: x + (view.screenX ?? 0), screenY: y + (view.screenY ?? 0), button: 0,
+    };
+    const pointer = { ...mouse, pointerId: 1, pointerType: 'mouse', isPrimary: true, width: 1, height: 1 };
+    const fire = (Type, type, init) => el.dispatchEvent(new Type(type, init));
+    const noBubble = { bubbles: false, cancelable: false };
+
+    fire(PointerEvent, 'pointerover', { ...pointer, buttons: 0 });
+    fire(PointerEvent, 'pointerenter', { ...pointer, ...noBubble, buttons: 0 });
+    fire(MouseEvent, 'mouseover', { ...mouse, buttons: 0 });
+    fire(MouseEvent, 'mouseenter', { ...mouse, ...noBubble, buttons: 0 });
+    fire(PointerEvent, 'pointermove', { ...pointer, buttons: 0 });
+    fire(MouseEvent, 'mousemove', { ...mouse, buttons: 0 });
+
+    // As in a browser: a cancelled pointerdown suppresses the mouse events
+    // (not the click), and a cancelled mousedown skips the focus change.
+    const pointerOk = fire(PointerEvent, 'pointerdown', { ...pointer, buttons: 1, pressure: 0.5 });
+    const mouseOk = pointerOk ? fire(MouseEvent, 'mousedown', { ...mouse, buttons: 1, detail: 1 }) : true;
+    if (mouseOk) moveFocus(el);
+    fire(PointerEvent, 'pointerup', { ...pointer, buttons: 0, pressure: 0 });
+    if (pointerOk) fire(MouseEvent, 'mouseup', { ...mouse, buttons: 0, detail: 1 });
+    // A dispatched click still runs the element's activation (follow a link,
+    // toggle a checkbox or label, submit a form). Chrome's own clicks are
+    // PointerEvents too.
+    fire(PointerEvent, 'click', { ...pointer, buttons: 0, detail: 1 });
+  }
+
+  /** A mousedown focuses the nearest focusable element, or blurs the current one. */
+  function moveFocus(el) {
+    const target = closestDeep(el, FOCUSABLE);
+    if (target && !target.disabled) target.focus({ preventScroll: true });
+    else el.ownerDocument.activeElement?.blur?.();
+  }
+
+  /**
+   * Clicks at (x, y) in `root`'s viewport. Iframes: a same-origin one is
+   * entered directly; a cross-origin one gets the click through the service
+   * worker (FRAME_CLICK), since a page cannot reach into it.
+   * @returns {Element|null} what was clicked (the iframe for a cross-origin one)
+   */
+  function clickAt(x, y, root = document) {
+    const found = findTarget(x, y, looksClickable, root);
+    const el = found?.el ?? deepElementFromPoint(root, x, y);
+    if (!el) return null;
+    const cx = found?.x ?? x;
+    const cy = found?.y ?? y;
+    if (isFrame(el)) return clickInFrame(el, cx, cy);
+    dispatchClick(el, cx, cy);
+    return found?.hit ?? el;
+  }
+
+  function clickInFrame(frame, x, y) {
+    const rect = frame.getBoundingClientRect();
+    // A CSS transform or zoom can scale the frame; map into its own pixels.
+    const scale = frame.offsetWidth ? rect.width / frame.offsetWidth : 1;
+    const fx = (x - rect.left) / scale - frame.clientLeft;
+    const fy = (y - rect.top) / scale - frame.clientTop;
+    let doc = null;
+    try {
+      doc = frame.contentDocument;
+    } catch {
+      // cross-origin
+    }
+    if (doc?.documentElement) return clickAt(fx, fy, doc) ?? frame;
+    let origin = null;
+    try {
+      const url = new URL(frame.src, location.href);
+      if (/^https?:$/.test(url.protocol)) origin = url.origin;
+    } catch {
+      // no usable src
+    }
+    chrome.runtime
+      .sendMessage({ type: FRAME_CLICK, x: fx, y: fy, w: frame.clientWidth, h: frame.clientHeight, origin })
+      .catch(() => {});
+    return frame;
+  }
+
+  /**
+   * In an iframe: whether a FRAME_CLICK is meant for this frame. The parent
+   * only knows the iframe element's size and src, so match on those
+   * (a frame that navigated elsewhere keeps its size).
+   */
+  function isFrameClickForMe(msg) {
+    const fits = (a, b) => Math.abs(a - b) <= 2;
+    if (!fits(window.innerWidth, msg.w) || !fits(window.innerHeight, msg.h)) return false;
+    return !msg.origin || msg.origin === location.origin;
   }
 
   function isScrollable(el) {
@@ -339,28 +496,6 @@
       }
     }
     window.scrollBy({ top: dyPx, behavior: 'instant' });
-  }
-
-  /**
-   * Synthetic events are not "trusted", so a few sites ignore them. el.click()
-   * still runs the browser's default action, which is what makes links,
-   * buttons and checkboxes work.
-   * @returns {Element|null} what was clicked
-   */
-  function clickAt(x, y) {
-    const hit = findTarget(x, y, CLICKABLE);
-    const el = hit?.el ?? document.elementFromPoint(x, y);
-    if (!el) return null;
-    const cx = hit?.x ?? x;
-    const cy = hit?.y ?? y;
-    const init = { bubbles: true, cancelable: true, composed: true, clientX: cx, clientY: cy, view: window };
-    el.dispatchEvent(new PointerEvent('pointerdown', { ...init, pointerType: 'mouse', isPrimary: true }));
-    el.dispatchEvent(new MouseEvent('mousedown', init));
-    el.dispatchEvent(new PointerEvent('pointerup', { ...init, pointerType: 'mouse', isPrimary: true }));
-    el.dispatchEvent(new MouseEvent('mouseup', init));
-    if (el.matches('input, textarea, select, [contenteditable=""], [contenteditable="true"]')) el.focus();
-    el.click();
-    return el;
   }
 
   // ---------- message handling ----------
@@ -407,7 +542,7 @@
       }
       case 'openInNewTab': {
         const p = toPx(event.x, event.y);
-        const link = findTarget(p.x, p.y, 'a[href]')?.el ?? null;
+        const link = findLink(p.x, p.y);
         if (link) {
           overlay?.ripple(p.x, p.y, 'newtab');
           if (!isPractice()) chrome.runtime.sendMessage({ type: OPEN_IN_NEW_TAB, url: link.href });
@@ -420,6 +555,9 @@
       }
       case 'scroll':
         scrollAt(last.x, last.y, event.dy * window.innerHeight);
+        break;
+      case 'shapeDrawn':
+        if (!event.name) overlay?.toast('Shape not recognised, try a bigger, smoother one');
         break;
       case 'paused':
         overlay?.toast(event.paused ? 'Camera control paused (hold open palm to resume)' : 'Camera control on');
@@ -435,6 +573,16 @@
         if (ACTION_LABELS[event.type]) overlay?.toast(`${ACTION_LABELS[event.type]} (practice: nothing happens)`);
     }
     if (event.type !== 'cursor') report(event);
+  }
+
+  // Inside an iframe the script only takes clicks routed from the page
+  // around it; the top frame draws the cursor and does everything else.
+  if (window.top !== window) {
+    chrome.runtime.onMessage.addListener((msg) => {
+      if (msg.type === FRAME_CLICK && isFrameClickForMe(msg)) clickAt(msg.x, msg.y);
+      return false;
+    });
+    return;
   }
 
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {

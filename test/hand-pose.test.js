@@ -29,6 +29,7 @@ test('thumb equally close to index and middle fingertips is neither pinch', () =
   m.pinchRatio = 0.1;
   m.middlePinchRatio = 0.11;
   const d = new PinchDetector(CONFIG.pinch);
+  d.update({ ...m, pinchRatio: 1, middlePinchRatio: 1 }); // fingers open first: armed
   assert.equal([d.update(m), d.update(m), d.update(m)].some((o) => o.active), false);
   m.middlePinchRatio = 0.2;
   assert.equal([d.update(m), d.update(m)].at(-1).active, 'index');
@@ -42,4 +43,10 @@ test('fuseShape: a confident known label wins, anything else keeps the rule shap
   assert.equal(fuseShape(Pose.PALM, { name: 'None', score: 0.95 }, 0.6), Pose.PALM, "'None' never blocks");
   assert.equal(fuseShape(Pose.POINT, { name: 'Thumb_Up', score: 0.95 }, 0.6), Pose.POINT, 'unmapped label');
   assert.equal(fuseShape(Pose.FIST, null, 0.6), Pose.FIST);
+});
+
+test('index + pinky up is the pen pose, and the classifier label ILoveYou means pen too', () => {
+  assert.equal(classify({ index: true, pinky: true }), Pose.PEN);
+  assert.equal(classify({ thumb: true, index: true, pinky: true }), Pose.PEN);
+  assert.equal(fuseShape(Pose.NONE, { name: 'ILoveYou', score: 0.9 }, 0.6), Pose.PEN);
 });
