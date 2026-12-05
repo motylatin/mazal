@@ -1,6 +1,7 @@
 import * as THREE from '../vendor/three/three.module.js';
 import { Glow } from '../shared/glow.js';
 import { Juice } from '../shared/juice.js';
+import { Particles } from '../shared/particles.js';
 import * as TWEEN from '../vendor/tween/tween.esm.js';
 import { TreeAudio } from './audio.js';
 import { CONFIG } from './config.js';
@@ -59,6 +60,7 @@ const thumbs = new Thumbnailer();
 const audio = new TreeAudio();
 const glow = new Glow(renderer, scene, camera, CONFIG.glow);
 const juice = new Juice(TWEEN);
+const particles = new Particles(scene);
 const raycaster = new THREE.Raycaster();
 raycaster.camera = camera; // sprites (light halos) need it to be pickable
 const view = { w: 1, h: 1 };
@@ -362,6 +364,7 @@ function revealDecoration(from, kind) {
   obj.position.copy(from);
   scene.add(obj);
   state.effects.push(new Burst(scene, from.clone().setY(from.y + 0.8), { color: 0xffe066, count: 40, speed: 3, size: 0.2, life: 0.8, gravity: 0 }));
+  particles.sparks(from.clone().setY(from.y + 0.8), 0xffe9a0, { count: 30, speed: 5, life: 0.6, size: 0.25, gravity: 3 });
   const p = toScreen(from);
   hud.float(`+ ${nameOf(kind)}`, p.x, p.y - 30, 'good');
   const fx = new Tween(1.1, (k) => {
@@ -606,6 +609,7 @@ function lightStar(color) {
   }, () => {
     const top = group.position.clone();
     state.effects.push(new Burst(scene, top, { color, count: 160, speed: 6, size: 0.35, life: 1.6, gravity: 1 }));
+    particles.sparks(top, color, { count: 120, speed: 10, life: 1.2, size: 0.45, gravity: 2 });
     state.effects.push(new Burst(scene, top, { color: 0xffffff, count: 60, speed: 3, size: 0.25, life: 1.2, gravity: 0 }));
     state.effects.push(new Confetti(scene, top, { count: 120, speed: 9 }));
     for (let i = 0; i < 6; i++) {
@@ -678,6 +682,7 @@ const hud = new TreeHud({
   },
   start: () => {
     audio.resume();
+    audio.startMusic();
     newRound();
   },
   chooseTree(id) {
@@ -808,6 +813,7 @@ function frame(now) {
     group.lookAt(camera.position.x, group.position.y, camera.position.z);
     star.rotation.z = Math.sin(state.time * 1.5) * 0.08;
   }
+  particles.update(dt);
   juice.update();
   glow.render(dt);
   requestAnimationFrame(frame);

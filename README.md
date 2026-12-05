@@ -67,7 +67,7 @@ Requires Node.js 18+ to fetch the tracking models once.
 
 ```sh
 npm install
-npm run setup     # copies the MediaPipe runtime, models, three.js, tween.js and ZzFX into extension/vendor/
+npm run setup     # copies MediaPipe (runtime + models), three.js, tween.js, ZzFX, Rapier, three.quarks and Tone.js into extension/vendor/
 ```
 
 1. Open `chrome://extensions` (or `edge://extensions`) and turn on **Developer mode**.
@@ -104,7 +104,9 @@ A small **pointing map** in the bottom-right corner of every other page shows th
 and your hand in it, without the camera picture (turn it off in section 2).
 - **3. Scrolling**: scroll speed and head-tilt options, with a box to scroll.
 - **4. Slice**: sensitivity and direction.
-- **5. Back up settings**, and some text for reading practice.
+- **5. Air shapes**: make the 🤟 sign and draw a circle, `<` or `>` in the air to run an action
+  (off until you turn them on in section 1).
+- **6. Back up settings**, and some text for reading practice.
 
 Nothing opens, closes or navigates for real on this page: tab actions are only shown.
 
@@ -129,7 +131,9 @@ Open them from the popup (**Games**).
 
 All games also work with the mouse (and the tree also with touch). They share a few helpers in
 `extension/shared/`: bloom glow that switches itself off on slow PCs (`glow.js`), springy
-tween.js animations (`juice.js`) and ZzFX procedural sound effects (`sfx.js`).
+tween.js animations (`juice.js`), ZzFX procedural sound effects (`sfx.js`), three.quarks
+particle bursts (`particles.js`), Tone.js background music (`music.js`) and the Rapier physics
+loader (`physics.js`, used by Can Tower's tumbling cans).
 
 ## How it works
 

@@ -12,7 +12,7 @@ See README.md for features and architecture.
 
 ```sh
 npm install
-npm run setup   # vendors MediaPipe wasm + models, three.js (+ bloom addons), tween.js, ZzFX into extension/vendor/ (gitignored)
+npm run setup   # vendors MediaPipe wasm + models, three.js (+ bloom addons), tween.js, ZzFX, Rapier, three.quarks, Tone.js into extension/vendor/ (gitignored)
 npm test        # node:test unit tests: node --test "test/*.test.js"
 ```
 
@@ -26,7 +26,8 @@ There is no build step: `extension/` is loaded unpacked as-is.
 - `extension/offscreen/`: camera + tracking loop (offscreen documents get no animation
   frames, so the loop uses `setTimeout`).
 - `extension/lib/`: `config.js` (all tuning values), `settings.js` (user settings, defaults,
-  backup), `tracker.js` (MediaPipe wrapper), `messages.js`, `gestures/` (pure gesture logic).
+  backup), `tracker.js` (MediaPipe wrapper), `messages.js`, `gestures/` (pure gesture logic,
+  including `shape-recognizer.js`, a $P/$Q-style point-cloud matcher for air shapes).
 - `extension/content/content.js`: cursor overlay and page actions. Plain script (not a
   module), also loaded by extension pages.
 - `extension/setup/`: the one settings and practice page (also the manifest's options page).
@@ -39,7 +40,10 @@ There is no build step: `extension/` is loaded unpacked as-is.
   tweaks (Carnival's `warmLight` in `levels.js`).
 - `extension/shared/`: helpers the games share: `glow.js` (bloom, auto-off on slow PCs; mark glowing
   things by pushing their colour past 1), `juice.js` (tween.js pops, punches, camera kicks),
-  `sfx.js` (ZzFX sound presets routed through a game's own audio graph).
+  `sfx.js` (ZzFX sound presets routed through a game's own audio graph), `particles.js` (three.quarks
+  bursts: sparks, puffs, shreds), `music.js` (Tone.js songs on the game's own AudioContext; songs live in
+  each game's `music.js`, pure helpers in `music-theory.js`), `physics.js` (loads Rapier or returns null:
+  physics must only add realism, every user keeps a fallback, see Can Tower's `can-physics.js`).
 - `test/`: unit tests; `test/fake-hand.js` builds synthetic hand landmarks. Tests may import npm
   packages (CI runs `npm ci`) but never `extension/vendor/`: inject vendored libraries (see `Juice`).
 

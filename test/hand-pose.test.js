@@ -43,3 +43,9 @@ test('fuseShape: a confident known label wins, anything else keeps the rule shap
   assert.equal(fuseShape(Pose.POINT, { name: 'Thumb_Up', score: 0.95 }, 0.6), Pose.POINT, 'unmapped label');
   assert.equal(fuseShape(Pose.FIST, null, 0.6), Pose.FIST);
 });
+
+test('index + pinky up is the pen pose, and the classifier label ILoveYou means pen too', () => {
+  assert.equal(classify({ index: true, pinky: true }), Pose.PEN);
+  assert.equal(classify({ thumb: true, index: true, pinky: true }), Pose.PEN);
+  assert.equal(fuseShape(Pose.NONE, { name: 'ILoveYou', score: 0.9 }, 0.6), Pose.PEN);
+});

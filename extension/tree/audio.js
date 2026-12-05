@@ -1,4 +1,6 @@
+import { Music } from '../shared/music.js';
 import { Sfx } from '../shared/sfx.js';
+import { treeSong } from './music.js';
 
 /**
  * ZzFX layers (see shared/sfx.js) that add texture to some synth sounds:
@@ -24,6 +26,7 @@ export class TreeAudio {
     this.ctx = null;
     this.muted = false;
     this.zz = new Sfx(ZZ, () => ({ ctx: this.ensure(), out: this.master }), ZZ_LEVEL);
+    this.song = new Music(() => ({ ctx: this.ensure(), out: this.master }), treeSong);
   }
 
   ensure() {
@@ -42,6 +45,11 @@ export class TreeAudio {
   resume() {
     this.ensure();
     if (this.ctx.state === 'suspended') this.ctx.resume();
+  }
+
+  /** Gentle background tune (Tone.js); keeps playing between rounds, silenced by mute. */
+  startMusic() {
+    this.song.start();
   }
 
   setMuted(muted) {

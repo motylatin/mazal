@@ -1,6 +1,8 @@
 import * as THREE from '../vendor/three/three.module.js';
 import { Glow } from '../shared/glow.js';
 import { Juice } from '../shared/juice.js';
+import { Particles } from '../shared/particles.js';
+import { loadPhysics } from '../shared/physics.js';
 import * as TWEEN from '../vendor/tween/tween.esm.js';
 import { CarnivalAudio } from './audio.js';
 import { BalloonWall } from './booths/balloons.js';
@@ -61,6 +63,7 @@ camera.lookAt(0, 2.0, 0);
 const fair = buildFairground(scene);
 const glow = new Glow(renderer, scene, camera, GLOW);
 const juice = new Juice(TWEEN);
+const particles = new Particles(scene);
 const view = { w: 1, h: 1 };
 
 function resize() {
@@ -88,8 +91,15 @@ const trail = new StarTrail(scene);
 
 const env = {
   audio,
+  /** Rapier for booths that want real physics, or null (see shared/physics.js). */
+  physics: await loadPhysics(),
   addFx: (fx) => effects.push(fx),
-  confetti: (at, colors) => effects.push(new Confetti(scene, at, { colors })),
+  confetti: (at, colors) => {
+    effects.push(new Confetti(scene, at, { colors }));
+    // Rubber shreds and a soft pop flash on top of the paper confetti.
+    particles.shreds(at, colors.slice(0, 1), { count: 18 });
+    particles.puff(at, colors[0], { count: 5, size: 1, life: 0.25 });
+  },
   sparkle: (at) => effects.push(new Burst(scene, at, { color: 0xffe066, count: 60, speed: 2, life: 0.9, gravity: 0 })),
   freeze: () => {
     state.frozenFor = FREEZE_SECONDS;
@@ -335,6 +345,7 @@ function onImpact(ball, target) {
   ball.impact = target.center().clone();
   const shot = { power: ball.power, dir: ball.v.clone().normalize(), point: ball.impact };
   const results = [state.booth.hit(target, shot)];
+  particles.sparks(ball.impact, 0xfff3b0, { count: 14, speed: 4, life: 0.35, size: 0.16, gravity: 4 });
   // A small camera bump makes the hit feel solid; harder throws bump more.
   juice.kick(camera.position, 'y', -0.04 - 0.06 * ball.power, 380);
   if (ball.rainbow) {
@@ -611,6 +622,7 @@ function frame(now) {
   }
   effects = effects.filter((e) => e.update(state.mode === 'playing' ? dt : realDt));
   renderReticle(now);
+  particles.update(state.mode === 'playing' ? dt : realDt);
   juice.update();
   glow.render(realDt);
   requestAnimationFrame(frame);

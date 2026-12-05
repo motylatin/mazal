@@ -57,6 +57,7 @@
           .cursor[data-mode="pinch"] { background: rgba(26,115,232,.95); transform: scale(.75); }
           .cursor[data-mode="pinch-middle"] { background: rgba(147,52,230,.95); transform: scale(.75); }
           .cursor[data-mode="palm"]  { background: rgba(255,255,255,.6); }
+          .cursor[data-mode="pen"]   { background: rgba(255,170,0,.9); transform: scale(.8); }
           .cursor[data-mode="paused"] { background: rgba(120,120,120,.5); border-style: dashed; }
           .cursor[data-mode="two"] {
             width: 30px; height: 56px; margin: -28px 0 0 -15px; border-radius: 15px;
@@ -168,7 +169,7 @@
         this.pinchRing.style.transform = `scale(${(2.2 - 1.2 * pinch).toFixed(3)})`;
         this.pinchRing.style.opacity = String(Math.min(1, 0.25 + pinch));
       }
-      let label = mode === 'two' ? 'Scroll' : null;
+      let label = { two: 'Scroll', pen: 'Drawing a shape' }[mode] ?? null;
       if (holdAction && progress > 0.15) {
         label = holdAction === 'togglePause' && paused ? 'Resume' : ACTION_LABELS[holdAction];
       }
@@ -420,6 +421,9 @@
       }
       case 'scroll':
         scrollAt(last.x, last.y, event.dy * window.innerHeight);
+        break;
+      case 'shapeDrawn':
+        if (!event.name) overlay?.toast('Shape not recognised, try a bigger, smoother one');
         break;
       case 'paused':
         overlay?.toast(event.paused ? 'Camera control paused (hold open palm to resume)' : 'Camera control on');

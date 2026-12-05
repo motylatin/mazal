@@ -34,6 +34,9 @@ function tick(name) {
   markTried(name);
 }
 
+/** How air shapes are named on this page. */
+const SHAPE_NAMES = { circle: '⭕ Circle', left: '◀ <', right: '▶ >' };
+
 let lastShown = '';
 function show(text) {
   if (text === lastShown) return;
@@ -61,6 +64,13 @@ window.addEventListener('camerabrowser:gesture', ({ detail: e }) => {
     case 'paused':
       show(e.paused ? 'Paused' : 'Resumed');
       break;
+    case 'shapeDrawn': {
+      const pct = `${Math.round(e.score * 100)}%`;
+      const text = e.name ? `${SHAPE_NAMES[e.name]} recognised (${pct})` : `Not recognised (best match ${pct})`;
+      $('shape-result').textContent = text;
+      show(e.name ? `Air shape: ${SHAPE_NAMES[e.name]}` : 'Air shape not recognised');
+      return;
+    }
     case 'slice':
       show('Close tab (page springs back here)');
       monitor.sliceRecognised(e.via === 'slice' ? 'Slice recognised!' : 'Close tab');

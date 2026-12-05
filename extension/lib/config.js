@@ -71,6 +71,16 @@ export const CONFIG = Object.freeze({
     minRewindMs: 120,
   },
 
+  /** Air shapes (gestures/shape-recognizer.js): drawn while holding the 🤟 pen pose. */
+  shapes: {
+    /** GUESS: a match must score at least this (0..1) to count. */
+    minScore: 0.55,
+    /** GUESS: strokes shorter than this (frame fraction) are ignored, so a still pen pose draws nothing. */
+    minLength: 0.08,
+    /** Strokes are capped at this many points (~4 s at 30 fps); older points drop off. */
+    maxPoints: 120,
+  },
+
   palm: {
     /** GUESS: open palm held this long toggles pause. */
     holdMs: 1000,

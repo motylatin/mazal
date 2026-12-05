@@ -25,6 +25,17 @@ const COPIES = [
   ['@tweenjs/tween.js', 'dist/tween.esm.js', 'tween/tween.esm.js'],
   ['@tweenjs/tween.js', 'LICENSE', 'tween/LICENSE'],
   ['zzfx', 'LICENSE', 'zzfx/LICENSE'],
+  // Physics (Carnival Can Tower). The -compat build inlines its wasm, which
+  // the MV3 CSP allows through 'wasm-unsafe-eval'.
+  ['@dimforge/rapier3d-compat', 'dist/rapier.mjs', 'rapier/rapier.mjs'],
+  ['@dimforge/rapier3d-compat', 'LICENSE', 'rapier/LICENSE'],
+  // Particle engine core (three.quarks below imports it).
+  ['quarks.core', 'dist/quarks.core.esm.js', 'quarks/quarks.core.esm.js'],
+  ['three.quarks', 'LICENSE', 'quarks/LICENSE'],
+  // Generated music. The UMD build sets `self.Tone` when imported for its
+  // side effect; the ESM build has bare imports pages cannot resolve.
+  ['tone', 'build/Tone.js', 'tone/Tone.js'],
+  ['tone', 'build/Tone.js.LICENSE.txt', 'tone/LICENSE.txt'],
   // three.js bloom addons that do not import 'three' (see THREE_ADDONS).
   ...['postprocessing/MaskPass.js', 'shaders/CopyShader.js', 'shaders/OutputShader.js'].map((file) => [
     'three',
@@ -56,6 +67,16 @@ const PATCHES = [
   // gesture Chrome logs a warning for that, and the games route sound through
   // their own context anyway (lib/sfx.js only uses ZZFX.buildSamples).
   ['zzfx', 'ZzFX.js', 'zzfx/ZzFX.js', [['audioContext: new AudioContext,', 'audioContext: null,']]],
+  // three.quarks particles: bare 'three' and 'quarks.core' imports.
+  [
+    'three.quarks',
+    'dist/three.quarks.esm.js',
+    'quarks/three.quarks.esm.js',
+    [
+      ["from 'three';", "from '../three/three.module.js';"],
+      ["from 'quarks.core';", "from './quarks.core.esm.js';"],
+    ],
+  ],
   ...THREE_ADDONS.map((file) => [
     'three',
     `examples/jsm/${file}`,
