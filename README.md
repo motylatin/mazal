@@ -9,7 +9,8 @@ no video ever leaves your computer.
 - [Gestures](#gestures)
 - [Install](#install)
 - [Updating and backups](#updating-and-backups)
-- [Practice page and games](#practice-page-and-games)
+- [Settings and practice page](#settings-and-practice-page)
+- [Games](#games)
 - [How it works](#how-it-works)
 - [Development](#development)
 - [Known limits](#known-limits)
@@ -23,14 +24,17 @@ no video ever leaves your computer.
 - **Scrolling** with a two-finger joystick, or by tilting your head while no hand is in view.
 - **Close a tab** with a quick flat-hand slice (with a slice animation).
 - **Pause** with an open palm; a badge in the top-left corner shows while paused.
-- **Settings**: turn each gesture on or off, reassign actions, size or pin the pointing area,
-  tune scroll speed, slice sensitivity and head auto-calibration, and save / load settings.
-- **Practice page** and three **games** for learning the gestures.
+- **Settings and practice in one page**: turn each gesture on or off, reassign actions, size or
+  pin the pointing area, tune scroll speed, slice sensitivity and head auto-calibration, and
+  try each change right away next to a live camera view.
+- Three **games** for learning the gestures.
+
+![Settings and practice page](docs/settings-practice.png)
 
 ## Gestures
 
 Defaults. Every gesture can be turned off, and the tap, hold and slice gestures can be
-reassigned in **Settings**.
+reassigned on the **Settings & practice** page.
 
 | Gesture | Default action |
 | --- | --- |
@@ -78,16 +82,32 @@ settings and game progress, whichever folder you load it from. To update, remove
 and load the new one, or replace the folder's files and click the reload icon on
 `chrome://extensions`.
 
-**Settings → Back up settings** saves your settings and game prizes to a JSON file you can load
+**Settings & practice → Back up settings** saves your settings and game prizes to a JSON file you can load
 again later or on another computer.
 
-## Practice page and games
+## Settings and practice page
 
-Open them from the popup.
+Open it from the popup (**Settings & practice**) or from the extension's Options. One page
+holds every setting, each next to a place to try it, so you can change something and feel the
+difference straight away:
 
-- **Practice page**: try every gesture without anything really happening. Shows the camera with
-  your pointing area, a live pinch meter and a slice meter.
-- **Prism Slash**: slice glowing prisms with fast swipes and avoid spiked mines. Four levels.
+- A **live panel** stays in view on the left: the camera picture with your pointing area and
+  hand, whether your hand is tracked, and pinch and slice meters. Drag a pinned area to move it.
+- The **top bar** starts or stops the camera and shows the last recognised gesture.
+- **1. Your gestures**: on / off and action for each gesture, with a tick once you have tried it.
+- **2. Pointing and clicking**: area size and pin, with click targets and links to try.
+- **3. Scrolling**: scroll speed and head-tilt options, with a box to scroll.
+- **4. Slice**: sensitivity and direction.
+- **5. Back up settings**, and some text for reading practice.
+
+Nothing opens, closes or navigates for real on this page: tab actions are only shown.
+
+## Games
+
+Open them from the popup (**Games**).
+
+- **Prism Slash**: slice glowing prisms with fast swipes and avoid spiked mines. Eight levels
+  that get harder in small steps; each level also eases in from the previous one's pace.
 - **Carnival Pop!**: a kid-friendly (ages 5-10) 3D fairground throwing game. Aim with your
   finger, pinch to throw, hold longer for a stronger throw. Five booths (Can Tower, Duck Pond,
   Balloon Wall, Puppet Theater, clockwork robot Grand Finale), stars, combos, bonuses and a
@@ -96,7 +116,9 @@ Open them from the popup.
   (baubles, candy canes, bells, bows, fairy lights, gingerbread, snowflakes) and hang them
   anywhere on the tree. Some presents hide cartoon bombs that cost one of your 5 hearts. Press
   Finish for a star on top in a new colour each time. Walk around the tree and zoom; pinch to
-  tap, pinch and move to drag. Round defaults (presents, bomb share, hearts, star colours) live
+  tap, pinch and move to drag. Rounds start with townspeople carrying presents in (and thieves
+  sneaking bombs in) before a snow gust shuffles them; pick one of four tree types; the finale
+  camera rises up the tree before the star lights. Round defaults (presents, bomb share, hearts, star colours) live
   in `extension/tree/config.js`.
 
 All games also work with the mouse (and the tree also with touch).
@@ -117,7 +139,8 @@ camera + MediaPipe     --->   routes events,         --->  cursor overlay, click
 - The **service worker** (`extension/background.js`) runs tab actions and forwards everything
   else to the active tab.
 - The **content script** (`extension/content/content.js`) draws the cursor in a closed shadow
-  DOM, clicks, scrolls and plays the slice animation. Extension pages (practice, games) receive
+  DOM, clicks, scrolls and plays the slice animation. Extension pages (settings and practice,
+  games) receive
   the same events as `camerabrowser:gesture` DOM events.
 
 ## Development

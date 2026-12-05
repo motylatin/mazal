@@ -44,7 +44,6 @@ async function init() {
   chrome.storage.onChanged.addListener(async (changes, area) => {
     if (area === 'local') renderGestures(await loadSettings());
   });
-  $('practice').addEventListener('click', () => chrome.tabs.create({ url: 'practice/practice.html' }));
   $('options').addEventListener('click', () => chrome.runtime.openOptionsPage());
   $('game').addEventListener('click', () => chrome.tabs.create({ url: 'games/games.html' }));
 }

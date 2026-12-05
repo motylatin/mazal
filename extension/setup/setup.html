@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CameraBrowser: settings and practice</title>
+  <link rel="stylesheet" href="setup.css">
+</head>
+<body>
+  <header class="bar">
+    <div class="brand">
+      <h1>CameraBrowser</h1>
+      <p class="sub">Settings and practice. Changes apply right away, and nothing opens, closes or navigates for real on this page.</p>
+    </div>
+    <div class="camera-status">
+      <span id="status" class="status">Off</span>
+      <button id="toggle" class="primary">Start camera</button>
+    </div>
+    <div class="live">
+      <span class="live-label">Last gesture</span>
+      <span id="last" class="live-value">waiting…</span>
+    </div>
+  </header>
+
+  <div class="layout">
+    <!-- Live feedback stays in view while you scroll through the settings. -->
+    <aside class="monitor" aria-label="Live camera feedback">
+      <div class="preview" id="preview">
+        <video id="camera" muted playsinline></video>
+        <svg id="zone-overlay" viewBox="0 0 1 1" preserveAspectRatio="none">
+          <rect id="zone" x="0" y="0" width="0" height="0"></rect>
+          <circle id="hand" cx="-1" cy="-1" r="0.012"></circle>
+        </svg>
+        <p class="preview-note" id="preview-note">Starting camera preview…</p>
+      </div>
+      <p class="legend"><span id="hand-dot" class="dot"></span> <span id="hand-state">Hand not visible</span>.
+        The blue box is your pointing area<span id="drag-tip" hidden>: drag it to move it</span>.</p>
+
+      <div class="meter-row">
+        <span class="meter-label">Pinch</span>
+        <div class="meter" aria-label="Pinch closeness"><div id="pinch-meter"></div></div>
+        <span class="meter-value"><span id="pinch-state">Fingers apart</span> · <b id="pinch-count">0</b></span>
+      </div>
+      <div class="meter-row">
+        <span class="meter-label">Slice</span>
+        <div class="meter" aria-label="Slice strength"><div id="slice-meter"></div></div>
+        <span class="meter-value" id="slice-hint">Swipe to see how close you get.</span>
+      </div>
+    </aside>
+
+    <main>
+      <section class="card" id="gestures">
+        <h2>1. Your gestures</h2>
+        <p>Turn each gesture on or off and choose what it does. Try each one: it gets a tick when it is recognised.</p>
+        <table class="gestures">
+          <thead><tr><th>On</th><th>Gesture</th><th>Does</th><th class="tried-col">Tried</th></tr></thead>
+          <tbody id="gesture-rows"></tbody>
+        </table>
+        <p class="note">☝️ Index finger up always moves the cursor.</p>
+        <p class="note warn" id="pause-note" hidden>No gesture is set to pause / resume. You can still pause from the toolbar button.</p>
+      </section>
+
+      <section class="card" id="pointing">
+        <h2>2. Pointing and clicking</h2>
+        <p>Only the box in the camera picture maps to the screen. A bigger box needs more hand movement but aims more steadily.</p>
+        <label class="row">Width <input type="range" id="zoneWidth" min="0.15" max="0.9" step="0.01"><output id="zoneWidth-out"></output></label>
+        <label class="row">Height <input type="range" id="zoneHeight" min="0.1" max="0.9" step="0.01"><output id="zoneHeight-out"></output></label>
+        <label class="check"><input type="checkbox" id="zonePinned"> Pin the area in place</label>
+        <p class="note">Unpinned, the box slides along when your hand pushes past an edge (it turns orange), like an air mouse.
+           Pinned, it stays put: drag it in the camera picture to place it.</p>
+        <button id="resetPin" class="secondary">Center the pinned area</button>
+
+        <h3>Try it</h3>
+        <p>Point, then tap your thumb to your index fingertip. The click lands where you were pointing when your fingers
+           started to close; open them fully before the next click.</p>
+        <div class="targets">
+          <button class="target big" data-count="0">Big</button>
+          <button class="target medium" data-count="0">Medium</button>
+          <button class="target small" data-count="0">Small</button>
+          <a class="target-link" href="#clicked">a text link</a>
+        </div>
+        <p>Use your new-tab gesture on these links (here they only report, nothing opens):</p>
+        <ul class="links">
+          <li><a href="https://en.wikipedia.org/wiki/Gesture_recognition">Gesture recognition (Wikipedia)</a></li>
+          <li><a href="https://developer.mozilla.org/">MDN Web Docs</a></li>
+        </ul>
+      </section>
+
+      <section class="card" id="scrolling">
+        <h2>3. Scrolling</h2>
+        <label class="row">Two-finger speed <input type="range" id="scrollSpeed" min="1" max="5" step="1"><output id="scrollSpeed-out"></output></label>
+        <label class="check"><input type="checkbox" id="reverseHead"> Reverse head-tilt direction</label>
+        <label class="check"><input type="checkbox" id="headAutoCalibrate"> Recalibrate head automatically</label>
+        <label class="row">Every <input type="range" id="headAutoCalibrateSec" min="5" max="120" step="5"><output id="headAutoCalibrateSec-out"></output></label>
+        <p class="note">Re-centres on where your head has been resting, so slow changes in posture do not start scrolling.</p>
+        <button id="recalibrate" class="secondary">Recalibrate head now (look straight at the screen)</button>
+
+        <h3>Try it</h3>
+        <p>Two fingers up: where your hand is now is the centre; hold it lower to scroll down, higher to scroll up.
+           Put your hand away and tilt your head to scroll too.</p>
+        <div class="scrollbox" id="scrollbox"></div>
+      </section>
+
+      <section class="card" id="slice">
+        <h2>4. Slice</h2>
+        <label class="row">Sensitivity <input type="range" id="sliceSensitivity" min="1" max="5" step="1"><output id="sliceSensitivity-out"></output></label>
+        <p class="note">1 needs a long, clearly flat swipe. 5 goes off with a short one. Default is 2.</p>
+        <label class="row">Direction
+          <select id="sliceDirection">
+            <option value="either">Either way</option>
+            <option value="right">Left to right only</option>
+            <option value="left">Right to left only</option>
+          </select>
+        </label>
+        <h3>Try it</h3>
+        <p>With a flat, open hand, swipe quickly sideways across the camera, like slicing fruit. Watch the slice meter
+           on the left. Here the page springs back instead of closing.</p>
+      </section>
+
+      <section class="card" id="backup">
+        <h2>5. Back up settings</h2>
+        <p>Save your settings (and game prizes) to a file, and load them again after installing a new version or on another computer.</p>
+        <div class="buttons">
+          <button id="export" class="secondary">Save settings to a file</button>
+          <button id="import" class="secondary">Load settings from a file</button>
+          <input type="file" id="import-file" accept=".json,application/json" hidden>
+        </div>
+        <p class="note" id="backup-status" role="status"></p>
+      </section>
+
+      <section class="card article">
+        <h2>Reading practice</h2>
+        <p>Scroll through this text with head tilt or two fingers, the way you would read an article.</p>
+        <div id="article"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="../content/content.js"></script>
+  <script type="module" src="setup.js"></script>
+</body>
+</html>

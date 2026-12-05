@@ -87,7 +87,7 @@ chrome.windows.onFocusChanged.addListener(clearActiveTab);
 
 const EXTENSION_ORIGIN = chrome.runtime.getURL('');
 
-/** Extension pages (the practice page) get messages via runtime, not tabs. */
+/** Extension pages (settings and practice, games) get messages via runtime, not tabs. */
 const isExtensionPage = (tab) => tab.url?.startsWith(EXTENSION_ORIGIN);
 
 /**
@@ -122,7 +122,7 @@ const SLICE_ANIMATION_TIMEOUT_MS = 900;
 /**
  * Plays the slice animation in the page, then closes the tab (whichever gesture asked for it). On pages that
  * cannot run the animation (chrome:// etc.) the tab closes straight away.
- * The practice page only plays the animation, so practising never closes it.
+ * Extension pages only play the animation, so practising never closes them.
  */
 async function sliceCloseTab(tab, { y, via }) {
   const animation = sendToTab(tab, [{ type: 'slice', y, via }]);

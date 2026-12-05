@@ -1,7 +1,7 @@
 /**
  * User settings: schema, defaults and storage helpers.
  *
- * Shared by the popup, options page, practice page and service worker so
+ * Shared by the popup, settings and practice page and service worker so
  * they all agree on names and defaults. Stored flat in chrome.storage.local,
  * one key per setting, so a change to one setting fires a change for just
  * that key.

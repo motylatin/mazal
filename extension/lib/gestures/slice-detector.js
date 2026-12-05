@@ -12,7 +12,7 @@
  *
  * It also explains itself: `progress` (0..1) says how close the current
  * motion is to a slice, and `hint` says why the last near-miss did not fire,
- * so the practice page can coach the user.
+ * so the settings and practice page can coach the user.
  */
 export class SliceDetector {
   /**
