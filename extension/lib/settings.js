@@ -47,6 +47,8 @@ export const DEFAULT_GESTURES = Object.freeze({
 
 export const DEFAULT_SETTINGS = Object.freeze({
   gestures: DEFAULT_GESTURES,
+  /** Let MediaPipe's trained pose classifier help recognise palm, fist, two fingers and pointing. */
+  smartPoses: true,
   reverseHead: false,
   /** Re-centre head tilt automatically to follow slow posture changes. */
   headAutoCalibrate: false,

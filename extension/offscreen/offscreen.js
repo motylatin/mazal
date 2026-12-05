@@ -46,8 +46,8 @@ function loop(tracker, engine) {
       // MediaPipe requires strictly increasing timestamps.
       const t = Math.max(started, lastT + 1);
       lastT = t;
-      const { hand, world, pitch } = tracker.detect(video, t, engine.wantsFace());
-      send(Msg.GESTURES, { events: engine.update({ t, hand, world, pitch }) });
+      const { hand, world, label, pitch } = tracker.detect(video, t, engine.wantsFace());
+      send(Msg.GESTURES, { events: engine.update({ t, hand, world, label, pitch }) });
       const report = perf.frame(started, performance.now());
       if (report) reportStatus({ perf: report });
     }

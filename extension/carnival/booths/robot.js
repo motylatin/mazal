@@ -3,6 +3,9 @@ import { POINTS } from '../levels.js';
 import { numberDisk } from '../textures.js';
 import { Booth, Target, ease, mat } from './base.js';
 
+/** Eyes and antenna bulb brighter than white so the bloom picks them out (shared/glow.js). GUESS. */
+const EYE_GLOW = 2;
+
 const BUTTONS = 5;
 const ROUNDS = 3;
 const COLORS = ['#ff4b5c', '#ff9f1c', '#4fd67a', '#3aa0ff', '#9b6bff'];
@@ -41,7 +44,7 @@ export class Robot extends Booth {
     const head = new THREE.Group();
     head.position.y = 3.5;
     const skull = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.75, 0.6), tin);
-    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x7fffd4 });
+    const eyeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x7fffd4).multiplyScalar(EYE_GLOW) });
     this.eyes = [-0.25, 0.25].map((x) => {
       const eye = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 10), eyeMat);
       eye.position.set(x, 0.08, 0.3);
@@ -149,7 +152,7 @@ export class Robot extends Booth {
     const t = this.time;
     this.key.rotation.z += dt * 2;
     for (const [i, g] of this.gears.entries()) g.rotation.y += dt * (i ? -3 : 3);
-    this.bulb.material.color.setHSL((t * 0.3) % 1, 0.9, 0.6);
+    this.bulb.material.color.setHSL((t * 0.3) % 1, 0.9, 0.6).multiplyScalar(EYE_GLOW);
     if (this.dance > 0) {
       this.dance -= dt;
       this.bot.rotation.y = Math.sin(t * 10) * 0.3;

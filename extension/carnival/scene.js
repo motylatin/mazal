@@ -2,6 +2,13 @@ import * as THREE from '../vendor/three/three.module.js';
 import { stripes, wood } from './textures.js';
 
 /**
+ * Light bulbs are drawn brighter than white (colour scale > 1) so the bloom
+ * picks them out (shared/glow.js only glows channels above its threshold).
+ * GUESS, tuned by eye.
+ */
+const BULB_GLOW = 2.4;
+
+/**
  * The fairground around the booth: dusk sky, grass, background tents, a
  * slowly turning big wheel, the booth frame (striped awning, posts, counter)
  * and twinkling string lights. Booth-specific targets are added by the booth
@@ -95,7 +102,11 @@ function stringLights(from, to, count, sag) {
     to,
   );
   const wire = new THREE.Mesh(new THREE.TubeGeometry(curve, 32, 0.008, 4), mat(0x222222));
-  const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.06, 10, 8), new THREE.MeshBasicMaterial(), count);
+  const bulbs = new THREE.InstancedMesh(
+    new THREE.SphereGeometry(0.06, 10, 8),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color().setScalar(BULB_GLOW) }),
+    count,
+  );
   const colors = [0xffe066, 0xff6f91, 0x7fd4ff, 0x9dff8a, 0xffb347];
   const m = new THREE.Matrix4();
   const base = [];

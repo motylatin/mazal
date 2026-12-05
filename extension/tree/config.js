@@ -4,6 +4,14 @@
  */
 export const CONFIG = {
   hearts: 5,
+  /** Bloom on lights, windows and the star (see shared/glow.js). GUESS values, tuned by eye. */
+  glow: {
+    strength: 0.6,
+    radius: 0.4,
+    threshold: 1,
+    /** The lit finale star's emissive strength; above ~1 it blooms. */
+    starEmissive: 1.8,
+  },
   presents: 30,
   bombShare: 0.2,
   /**

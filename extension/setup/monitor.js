@@ -40,7 +40,7 @@ export class Monitor {
     this.drawPinch(e);
     this.drawSlice(e);
     $('hand-dot').classList.toggle('on', !!e.visible);
-    $('hand-state').textContent = e.visible ? 'Hand tracked' : 'Hand not visible';
+    $('hand-state').textContent = e.visible ? `Hand tracked${modelText(e.label)}` : 'Hand not visible';
   }
 
   /** A recognised slice fills the meter even if the cursor event missed the peak. */
@@ -156,4 +156,21 @@ export class Monitor {
         ? 'Raise your index finger to see your pointing area.'
         : 'Press Start camera to begin.';
   }
+}
+
+/** Friendly names for MediaPipe Gesture Recognizer's labels. */
+const LABEL_NAMES = {
+  Open_Palm: '✋ open palm',
+  Closed_Fist: '✊ fist',
+  Victory: '✌️ two fingers',
+  Pointing_Up: '☝️ pointing',
+  Thumb_Up: '👍 thumb up',
+  Thumb_Down: '👎 thumb down',
+  ILoveYou: '🤟 rock on',
+};
+
+/** " · model sees ✋ open palm (92%)", or nothing when it sees no known pose. */
+function modelText(label) {
+  const name = label && LABEL_NAMES[label.name];
+  return name ? ` · model sees ${name} (${Math.round(label.score * 100)}%)` : '';
 }

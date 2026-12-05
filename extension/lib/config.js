@@ -27,6 +27,11 @@ export const CONFIG = Object.freeze({
     stableFrames: 3,
     /** The same tap gesture cannot fire again within this many ms (double-fire guard). */
     triggerCooldownMs: 300,
+    /**
+     * GUESS: MediaPipe's pose classifier must be at least this sure before
+     * its label overrides the hand-written shape rules (hand-pose.js fuseShape).
+     */
+    modelMinScore: 0.6,
   },
 
   /**

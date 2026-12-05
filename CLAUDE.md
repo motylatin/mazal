@@ -12,7 +12,7 @@ See README.md for features and architecture.
 
 ```sh
 npm install
-npm run setup   # vendors MediaPipe wasm + models and three.js into extension/vendor/ (gitignored)
+npm run setup   # vendors MediaPipe wasm + models, three.js (+ bloom addons), tween.js, ZzFX into extension/vendor/ (gitignored)
 npm test        # node:test unit tests: node --test "test/*.test.js"
 ```
 
@@ -36,7 +36,11 @@ There is no build step: `extension/` is loaded unpacked as-is.
 - `extension/popup/`, `extension/games/` (game list), `extension/game/` (Prism Slash; levels and
   the in-level ramp in `levels.js`), `extension/carnival/` (Carnival Pop!), `extension/tree/`
   (Town Square Tree; round defaults in its `config.js`).
-- `test/`: unit tests; `test/fake-hand.js` builds synthetic hand landmarks.
+- `extension/shared/`: helpers the games share: `glow.js` (bloom, auto-off on slow PCs; mark glowing
+  things by pushing their colour past 1), `juice.js` (tween.js pops, punches, camera kicks),
+  `sfx.js` (ZzFX sound presets routed through a game's own audio graph).
+- `test/`: unit tests; `test/fake-hand.js` builds synthetic hand landmarks. Tests may import npm
+  packages (CI runs `npm ci`) but never `extension/vendor/`: inject vendored libraries (see `Juice`).
 
 ## Conventions
 
