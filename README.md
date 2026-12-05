@@ -25,7 +25,7 @@ no video ever leaves your computer.
 - **Pause** with an open palm; a badge in the top-left corner shows while paused.
 - **Settings**: turn each gesture on or off, reassign actions, size or pin the pointing area,
   tune scroll speed, slice sensitivity and head auto-calibration, and save / load settings.
-- **Practice page** and two **games** for learning the gestures.
+- **Practice page** and three **games** for learning the gestures.
 
 ## Gestures
 
@@ -92,8 +92,14 @@ Open them from the popup.
   finger, pinch to throw, hold longer for a stronger throw. Five booths (Can Tower, Duck Pond,
   Balloon Wall, Puppet Theater, clockwork robot Grand Finale), stars, combos, bonuses and a
   Prize Shelf. All models, textures, music and sounds are generated in code.
+- **Town Square Tree**: open presents around a giant bare Christmas tree, collect decorations
+  (baubles, candy canes, bells, bows, fairy lights, gingerbread, snowflakes) and hang them
+  anywhere on the tree. Some presents hide cartoon bombs that cost one of your 5 hearts. Press
+  Finish for a star on top in a new colour each time. Walk around the tree and zoom; pinch to
+  tap, pinch and move to drag. Round defaults (presents, bomb share, hearts, star colours) live
+  in `extension/tree/config.js`.
 
-Both games also work with the mouse.
+All games also work with the mouse (and the tree also with touch).
 
 ## How it works
 

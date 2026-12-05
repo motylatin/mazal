@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Town Square Tree</title>
+  <link rel="stylesheet" href="tree.css">
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <div id="floats"></div>
+
+  <div id="hud" class="hud">
+    <div class="top">
+      <div class="left">
+        <a class="icon" href="../games/games.html" title="All games">🏠</a>
+        <div id="hearts" class="hearts" aria-label="Hearts"></div>
+        <div class="presents" title="Presents left">🎁 <span id="presents-left">0</span></div>
+      </div>
+      <div class="right">
+        <button id="btn-sound" class="icon" title="Sound on / off">🔊</button>
+        <button id="btn-again" class="alt" title="Start a new round">↺ Play again</button>
+        <button id="btn-finish" class="finish" disabled title="Put the star on top">⭐ Finish</button>
+      </div>
+    </div>
+    <p id="hint" class="hint"></p>
+    <div class="view-buttons">
+      <button id="btn-left" class="icon" title="Walk left (←)">⟲</button>
+      <button id="btn-out" class="icon" title="Zoom out (−)">−</button>
+      <button id="btn-in" class="icon" title="Zoom in (+)">+</button>
+      <button id="btn-right" class="icon" title="Walk right (→)">⟳</button>
+    </div>
+    <div class="tray">
+      <div id="inventory" class="inventory" aria-label="Decorations"></div>
+      <p id="inventory-empty" class="empty">Open presents to find decorations</p>
+    </div>
+  </div>
+
+  <section class="panel" data-panel="start" hidden>
+    <h1 class="logo">Town Square <span>Tree</span></h1>
+    <p class="lead">The big tree in the town square is bare! Open the presents, find decorations and hang them anywhere on the tree.</p>
+    <ul class="how">
+      <li>🎁 <b>Tap a present</b> to open it. Some hide a bomb: each bomb costs a ❤️.</li>
+      <li>🎄 <b>Drag a decoration</b> onto the tree, or tap it and then tap the tree. Drag it off again to take it back.</li>
+      <li>👀 <b>Drag the sky</b> to walk around the tree; scroll or pinch to zoom.</li>
+      <li>⭐ Press <b>Finish</b> when you love your tree.</li>
+      <li>✋ With the camera: <b>pinch</b> to tap, pinch and move to drag.</li>
+    </ul>
+    <div class="buttons">
+      <button id="btn-start">Start decorating</button>
+      <a class="back" href="../games/games.html">← All games</a>
+    </div>
+  </section>
+
+  <section class="panel small" data-panel="finished" hidden>
+    <h1>Beautiful!</h1>
+    <p id="finished-text"></p>
+    <div class="buttons"><button data-restart>↺ Play again</button></div>
+  </section>
+
+  <section class="panel small" data-panel="lost" hidden>
+    <h1>Kaboom!</h1>
+    <p>Out of hearts. The presents got shuffled, so try again!</p>
+    <p id="lost-text" class="sub"></p>
+    <div class="buttons">
+      <button data-restart>↺ Play again</button>
+      <a class="back" href="../games/games.html">← All games</a>
+    </div>
+  </section>
+
+  <div id="paused" class="paused" hidden>
+    <p>Paused</p>
+    <p class="small">Hold your open hand still for a second, or press Resume.</p>
+    <button id="btn-resume">▶ Resume</button>
+  </div>
+
+  <script src="../content/content.js"></script>
+  <script type="module" src="main.js"></script>
+</body>
+</html>

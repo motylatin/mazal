@@ -5,7 +5,7 @@ Guidance for Claude (and other contributors) working in this repository.
 ## What this is
 
 CameraBrowser: a Chrome / Edge Manifest V3 extension for browsing the web with a webcam
-(hand and head gestures via MediaPipe tasks-vision), plus a practice page and two games.
+(hand and head gestures via MediaPipe tasks-vision), plus a practice page and three games.
 See README.md for features and architecture.
 
 ## Commands
@@ -30,7 +30,8 @@ There is no build step: `extension/` is loaded unpacked as-is.
 - `extension/content/content.js`: cursor overlay and page actions. Plain script (not a
   module), also loaded by extension pages.
 - `extension/practice/`, `extension/options/`, `extension/popup/`, `extension/games/`
-  (game list), `extension/game/` (Prism Slash), `extension/carnival/` (Carnival Pop!).
+  (game list), `extension/game/` (Prism Slash), `extension/carnival/` (Carnival Pop!),
+  `extension/tree/` (Town Square Tree; round defaults in its `config.js`).
 - `test/`: unit tests; `test/fake-hand.js` builds synthetic hand landmarks.
 
 ## Conventions
