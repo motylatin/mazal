@@ -2,7 +2,7 @@ import * as THREE from '../vendor/three/three.module.js';
 import { Blade } from './blade.js';
 import { FallingHalves, SparkBurst } from './effects.js';
 import { makeMine, makePrism, shatterPrism } from './entities.js';
-import { LEVELS, LIVES, POINTS } from './levels.js';
+import { LEVELS, LIVES, POINTS, levelParams } from './levels.js';
 
 /**
  * Prism Slash: an original slicing game for practising fast, accurate hand
@@ -131,7 +131,7 @@ let flying = [];
 let effects = [];
 
 function spawnWave() {
-  const lvl = LEVELS[state.level];
+  const lvl = levelParams(state.level, state.sliced);
   const count = randInt(...lvl.perWave);
   for (let i = 0; i < count; i++) {
     const isMine = Math.random() < lvl.mineChance;
@@ -367,7 +367,7 @@ function frame() {
   const playing = state.mode === 'playing' && !state.paused;
 
   if (playing) {
-    const lvl = LEVELS[state.level];
+    const lvl = levelParams(state.level, state.sliced);
     const gdt = dt * lvl.speed;
     state.spawnTimer -= dt;
     if (state.spawnTimer <= 0) {

@@ -13,3 +13,4 @@ p { color: #a9b6d6; margin: 0 0 28px; }
 .card em { font-style: normal; font-size: 14px; opacity: .8; }
 .prism { background: linear-gradient(160deg, #1d2a6b, #4a1d6b); border: 1px solid rgba(120,160,255,.35); }
 .carnival { background: linear-gradient(160deg, #ff6b7a, #ff9f1c); color: #3b1d4f; font-family: "Comic Sans MS", "Chalkboard SE", ui-rounded, system-ui, sans-serif; }
+.tree { background: linear-gradient(160deg, #1f6b45, #b81d30); border: 1px solid rgba(255,220,140,.4); font-family: "Comic Sans MS", "Chalkboard SE", ui-rounded, system-ui, sans-serif; }

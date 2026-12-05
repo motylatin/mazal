@@ -5,7 +5,7 @@
  * Content scripts declared in the manifest cannot be ES modules, so this file
  * is self-contained. Message type strings mirror lib/messages.js.
  *
- * The practice page loads this same file as a normal script and sets
+ * Extension pages (settings and practice, games) load this same file as a normal script and set
  * `window.__cameraBrowserPractice`, which makes new-tab and close-tab
  * gestures play their feedback without actually opening or closing tabs.
  * Every handled gesture is also re-dispatched on `window` as a
@@ -366,7 +366,7 @@
         return overlay.slice(toPx(0, event.y).y);
       }
       default:
-        // Tab-level actions only reach a page when it is the practice page.
+        // Tab-level actions only reach a page when it is an extension page.
         if (ACTION_LABELS[event.type]) overlay?.toast(`${ACTION_LABELS[event.type]} (practice: nothing happens)`);
     }
     if (event.type !== 'cursor') report(event);

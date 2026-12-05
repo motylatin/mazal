@@ -1,0 +1,25 @@
+# Runs the unit tests on every pull request and on pushes to master.
+# The "test" job is a required status check on master (see the repository
+# ruleset), so a pull request cannot merge while it fails.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          # node --test with a quoted glob needs Node 21+.
+          node-version: 22
+      # Tests import only repo code, so no `npm install` / vendored assets are needed.
+      - run: npm test

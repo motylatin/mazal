@@ -5,7 +5,7 @@ Guidance for Claude (and other contributors) working in this repository.
 ## What this is
 
 CameraBrowser: a Chrome / Edge Manifest V3 extension for browsing the web with a webcam
-(hand and head gestures via MediaPipe tasks-vision), plus a practice page and two games.
+(hand and head gestures via MediaPipe tasks-vision), plus a combined settings and practice page and three games.
 See README.md for features and architecture.
 
 ## Commands
@@ -29,8 +29,13 @@ There is no build step: `extension/` is loaded unpacked as-is.
   backup), `tracker.js` (MediaPipe wrapper), `messages.js`, `gestures/` (pure gesture logic).
 - `extension/content/content.js`: cursor overlay and page actions. Plain script (not a
   module), also loaded by extension pages.
-- `extension/practice/`, `extension/options/`, `extension/popup/`, `extension/games/`
-  (game list), `extension/game/` (Prism Slash), `extension/carnival/` (Carnival Pop!).
+- `extension/setup/`: the one settings and practice page (also the manifest's options page).
+  `setup.js` wires it; `controls.js` (settings form), `monitor.js` (live camera panel and
+  meters), `backup.js` (save / load file). Put a new setting's control in the card for its
+  gesture, next to a way to try it.
+- `extension/popup/`, `extension/games/` (game list), `extension/game/` (Prism Slash; levels and
+  the in-level ramp in `levels.js`), `extension/carnival/` (Carnival Pop!), `extension/tree/`
+  (Town Square Tree; round defaults in its `config.js`).
 - `test/`: unit tests; `test/fake-hand.js` builds synthetic hand landmarks.
 
 ## Conventions
@@ -40,14 +45,15 @@ There is no build step: `extension/` is loaded unpacked as-is.
   versions in `package.json`.
 - **Gesture logic stays pure.** Anything in `extension/lib/gestures/` must not touch browser
   APIs, so it can be unit tested in Node. Add or update tests with every behaviour change.
-- **Tuning values go in `config.js`**, never inline. Mark untested values `GUESS`.
+- **Tuning values go in `config.js`**, never inline. Mark untested values `GUESS`. Games keep
+  theirs in their own `levels.js` / `config.js` or as named constants at the top of a booth file.
 - **New settings** go in `DEFAULT_SETTINGS` in `lib/settings.js`; `normalizeSettings` fills
   defaults so older stored settings keep working.
 - **Games are original.** Use procedural / self-made assets and generated sounds; no copied
   game names, characters or art.
 - Match the existing style: ES modules, small focused classes, JSDoc on public APIs, comments
   that explain *why*. Apply SOLID where it adds clarity, not ceremony.
-- Extension pages (practice, games) set `window.__cameraBrowserPractice = true` so tab actions
+- Extension pages (settings and practice, games) set `window.__cameraBrowserPractice = true` so tab actions
   are only shown, not performed, and `window.__cameraBrowserTabId` so broadcast events are
   filtered to their own tab.
 
@@ -57,6 +63,15 @@ Playwright's bundled Chromium can load the extension with
 `--disable-extensions-except=<path> --load-extension=<path>`, and a fake camera with
 `--use-fake-device-for-media-stream --use-file-for-fake-video-capture=<file.y4m>`
 (an absolute path). Real-webcam feel cannot be tested this way; say so when reporting.
+
+## CI and merge rules
+
+- `.github/workflows/test.yml` runs `npm test` on every pull request. Its `test` job is a
+  required status check on `master`, so a failing PR cannot merge.
+- `master` only changes through pull requests (no direct or force pushes), and a PR needs the
+  owner's approval (`.github/CODEOWNERS`). Claude works through the owner's GitHub account, so
+  the owner cannot approve those PRs on GitHub; they merge them with the review bypass instead.
+  Never use that bypass yourself: merge only when the owner asks.
 
 ## Workflow with the owner
 

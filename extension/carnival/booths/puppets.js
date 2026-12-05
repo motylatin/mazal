@@ -8,7 +8,11 @@ const SLOTS = [
   { x: -2.8, ledge: 1.55 }, { x: -1.4, ledge: 1.55 }, { x: 0, ledge: 1.55 }, { x: 1.4, ledge: 1.55 }, { x: 2.8, ledge: 1.55 },
   { x: -1.9, ledge: 2.75 }, { x: 1.9, ledge: 2.75 },
 ];
-const UP_SECONDS = 1.9; // GUESS: long enough for a 5-year-old to aim
+// v12: 1.9 s hid too fast for Moty's kids; 2.6 s with a slower sink. GUESS.
+const UP_SECONDS = 2.6;
+/** Rise and sink durations; a slower sink gives a last chance to bop. */
+const RISE_SECONDS = 0.25;
+const SINK_SECONDS = 0.4;
 const TEDDY_CHANCE = 0.25;
 const SKINS = ['#ffd2b0', '#f1b48a', '#c98a5e', '#8d5a3b', '#b6f0c2', '#c6d8ff'];
 const HATS = [['#ff4b5c', '#ffffff'], ['#3aa0ff', '#ffe066'], ['#9b6bff', '#ffffff'], ['#4fd67a', '#ffffff']];
@@ -148,10 +152,10 @@ export class PuppetTheater extends Booth {
       const p = s.puppet;
       if (!p) continue;
       if (!frozen || p.hitAt != null) p.t += dt;
-      // Rise for 0.25 s, stay up, sink for 0.25 s.
+      // Rise, stay up, sink. A bopped puppet sinks quickly after its spin.
       const up = p.hitAt != null
         ? 1 - ease((p.t - p.hitAt - 0.6) / 0.25)
-        : Math.min(ease(p.t / 0.25), 1 - ease((p.t - UP_SECONDS) / 0.25));
+        : Math.min(ease(p.t / RISE_SECONDS), 1 - ease((p.t - UP_SECONDS) / SINK_SECONDS));
       p.root.position.y = s.ledge - 0.7 + up * 0.95;
       p.target.active = p.hitAt == null && up > 0.5;
       if (p.hitAt != null && !p.teddy) {
@@ -163,7 +167,7 @@ export class PuppetTheater extends Booth {
       } else {
         p.spin.rotation.z = Math.sin(p.t * 6) * 0.08;
       }
-      const done = p.hitAt != null ? p.t > p.hitAt + 0.9 : p.t > UP_SECONDS + 0.3;
+      const done = p.hitAt != null ? p.t > p.hitAt + 0.9 : p.t > UP_SECONDS + SINK_SECONDS + 0.05;
       if (done) this.remove(p);
     }
   }
