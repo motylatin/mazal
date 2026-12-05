@@ -43,7 +43,7 @@ const LEFTOVER_BALL_BONUS = 10;
 
 const $ = (id) => document.getElementById(id);
 /** Bloom on the light bulbs, robot eyes and sparkles (see shared/glow.js). GUESS values, tuned by eye. */
-const GLOW = { strength: 0.6, radius: 0.4, threshold: 1 };
+const GLOW = { strength: 0.4, radius: 0.4, threshold: 1 };
 
 // ---------- three.js ----------
 

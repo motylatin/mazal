@@ -4,7 +4,7 @@ import { numberDisk } from '../textures.js';
 import { Booth, Target, ease, mat } from './base.js';
 
 /** Eyes and antenna bulb brighter than white so the bloom picks them out (shared/glow.js). GUESS. */
-const EYE_GLOW = 2;
+const EYE_GLOW = 1.7;
 
 const BUTTONS = 5;
 const ROUNDS = 3;

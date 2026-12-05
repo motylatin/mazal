@@ -212,11 +212,15 @@ test('while paused, only the gesture assigned to pause works', () => {
   assert.deepEqual(run(engine, state, SHAPES.pinch, 300).map((e) => e.paused), [false]);
 });
 
-test('a pinned pointing area does not follow the hand', () => {
+test('a pinned pointing area does not follow the hand, and a hand outside it freezes the cursor', () => {
   const { engine, state } = setup({ zonePinned: true, zonePin: { x: 0.3, y: 0.3 }, zoneWidth: 0.4, zoneHeight: 0.3 });
+  run(engine, state, SHAPES.point, 300); // inside the area
+  const before = { ...engine.cursor };
   run(engine, state, SHAPES.point, 300, { dx: -0.5 }); // far to the user's right
-  assert.equal(engine.cursor.x, 1);
+  assert.deepEqual(engine.cursor, before);
   assert.deepEqual(engine.zone.rect(), { x: 0.3, y: 0.3, w: 0.4, h: 0.3 });
+  const ev = engine.update({ t: state.t, hand: fakeHand({ ...SHAPES.point, dx: -0.5 }), pitch: null })[0];
+  assert.equal(ev.zoneState, 'outside');
 });
 
 test('stricter slice sensitivity needs a longer swipe', () => {

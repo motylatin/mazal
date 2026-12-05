@@ -102,6 +102,16 @@
           .slash .edge { fill: none; stroke: rgba(10,40,90,.55); stroke-linecap: round; }
           .slash .juice { fill: #ffb020; stroke: rgba(120,60,0,.4); stroke-width: 1; }
           .flash { position: fixed; inset: 0; background: #fff; opacity: 0; animation: flash .25s ease-out; }
+          /* Pointing map: the camera frame, the pointing area in it and the hand. */
+          .minimap { position: fixed; right: 12px; bottom: 12px; width: 150px; display: none;
+                     background: rgba(15,18,30,.72); border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.35);
+                     transition: opacity .2s; }
+          .minimap svg { display: block; width: 100%; height: 100%; }
+          .minimap .zone { fill: rgba(26,115,232,.28); stroke: #4c9aff; stroke-width: .012; }
+          .minimap .zone.edge, .minimap .zone.outside { fill: rgba(255,153,0,.3); stroke: #ff9900; }
+          .minimap .zone.outside { stroke-dasharray: .03 .02; }
+          .minimap .hand { fill: none; stroke: #fff; stroke-width: .012; }
+          .minimap .dot { fill: #7fb6ff; }
           @keyframes flash { 0% { opacity: .55; } 100% { opacity: 0; } }
         </style>
         <div class="cursor">
@@ -111,6 +121,8 @@
           <div class="label"></div>
         </div>
         <div class="toast"></div>
+        <div class="minimap"><svg viewBox="0 0 1 1" preserveAspectRatio="none">
+          <rect class="zone"/><ellipse class="dot"/><ellipse class="hand"/></svg></div>
         <div class="pausebadge"><i></i><span>CameraBrowser paused · hold an open palm to resume</span></div>`;
       this.root = root;
       this.cursor = root.querySelector('.cursor');
@@ -119,6 +131,12 @@
       this.label = root.querySelector('.label');
       this.toastEl = root.querySelector('.toast');
       this.pauseBadge = root.querySelector('.pausebadge');
+      this.minimap = root.querySelector('.minimap');
+      this.mapZone = root.querySelector('.minimap .zone');
+      this.mapHand = root.querySelector('.minimap .hand');
+      this.mapDot = root.querySelector('.minimap .dot');
+      /** Set from the miniMap setting (see the storage listener below). */
+      this.mapEnabled = false;
       this.circumference = 2 * Math.PI * 20;
       this.ring.style.strokeDasharray = `${this.circumference}`;
       this.attach();
@@ -129,10 +147,11 @@
       if (!this.host.isConnected) document.documentElement.appendChild(this.host);
     }
 
-    render({ x, y, visible, mode, progress, paused, scrollDir, holdAction, pinch = 0 }) {
+    render({ x, y, visible, mode, progress, paused, scrollDir, holdAction, pinch = 0, ...rest }) {
       this.attach();
       // Always on while paused, games included, hand in view or not.
       this.pauseBadge.style.display = paused ? 'flex' : 'none';
+      this.renderMap(rest);
       // The game draws its own blade while playing.
       if (window.__cameraBrowserHideCursor) visible = false;
       this.cursor.style.display = visible ? 'block' : 'none';
@@ -157,10 +176,41 @@
       if (label) this.label.textContent = label;
     }
 
+    /**
+     * Pointing map: the camera frame (in its own proportions), the pointing
+     * area and the hand, so the user can see how close the hand is to the
+     * area's edges without the settings page open. The small dot is the
+     * cursor's spot on the screen, drawn inside the area.
+     */
+    renderMap({ zone, hand, zoneState, aspect, cursorFrac: { x: cx, y: cy } = { x: 0.5, y: 0.5 } }) {
+      const show = this.mapEnabled && !window.__cameraBrowserNoMiniMap && zone;
+      this.minimap.style.display = show ? 'block' : 'none';
+      if (!show) return;
+      const ratio = aspect || 4 / 3;
+      this.minimap.style.aspectRatio = String(ratio);
+      // The SVG stretches to the camera's shape; ellipses keep the dots round.
+      this.mapHand.setAttribute('rx', 0.035);
+      this.mapHand.setAttribute('ry', 0.035 * ratio);
+      this.mapDot.setAttribute('rx', 0.018);
+      this.mapDot.setAttribute('ry', 0.018 * ratio);
+      const z = this.mapZone;
+      z.setAttribute('x', zone.x);
+      z.setAttribute('y', zone.y);
+      z.setAttribute('width', zone.w);
+      z.setAttribute('height', zone.h);
+      z.setAttribute('class', `zone ${zoneState ?? ''}`);
+      this.minimap.style.opacity = hand ? '1' : '.55';
+      this.mapHand.setAttribute('cx', hand ? hand.x : -1);
+      this.mapHand.setAttribute('cy', hand ? hand.y : -1);
+      this.mapDot.setAttribute('cx', zone.x + zone.w * cx);
+      this.mapDot.setAttribute('cy', zone.y + zone.h * cy);
+    }
+
     /** No tracking updates any more (camera stopped): clear everything. */
     hide() {
       this.cursor.style.display = 'none';
       this.pauseBadge.style.display = 'none';
+      this.minimap.style.display = 'none';
     }
 
     ripple(x, y, kind = '') {
@@ -317,7 +367,19 @@
 
   let overlay = null;
   let last = { x: 0, y: 0 };
+  /** The same cursor position as viewport fractions, for the pointing map. */
+  let lastFrac = { x: 0.5, y: 0.5 };
   let staleTimer = null;
+
+  /** Creates the overlay and keeps its pointing map in step with the miniMap setting. */
+  function createOverlay() {
+    const o = new CursorOverlay();
+    chrome.storage.local.get('miniMap').then(({ miniMap = true }) => (o.mapEnabled = miniMap)).catch(() => {});
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === 'local' && changes.miniMap) o.mapEnabled = changes.miniMap.newValue !== false;
+    });
+    return o;
+  }
 
   const report = (detail) => window.dispatchEvent(new CustomEvent('camerabrowser:gesture', { detail }));
 
@@ -326,9 +388,12 @@
     switch (event.type) {
       case 'cursor': {
         if (event.visible === false && !event.paused && !overlay) return;
-        overlay ??= new CursorOverlay();
-        if (event.visible) last = toPx(event.x, event.y);
-        overlay.render({ ...event, ...last });
+        overlay ??= createOverlay();
+        if (event.visible) {
+          last = toPx(event.x, event.y);
+          lastFrac = { x: event.x, y: event.y };
+        }
+        overlay.render({ ...event, ...last, cursorFrac: lastFrac });
         report(event);
         clearTimeout(staleTimer);
         staleTimer = setTimeout(() => overlay.hide(), STALE_MS);
@@ -360,7 +425,7 @@
         overlay?.toast(event.paused ? 'Camera control paused (hold open palm to resume)' : 'Camera control on');
         break;
       case 'slice': {
-        overlay ??= new CursorOverlay();
+        overlay ??= createOverlay();
         report(event);
         if (window.__cameraBrowserNoSliceAnimation) return undefined;
         return overlay.slice(toPx(0, event.y).y);

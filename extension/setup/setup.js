@@ -14,6 +14,8 @@ import { Monitor } from './monitor.js';
 // Tell content.js this is a practice page, and which tab it is, before any
 // gesture arrives: tab actions are then only shown, never performed.
 window.__cameraBrowserPractice = true;
+// The camera panel already shows the pointing area here.
+window.__cameraBrowserNoMiniMap = true;
 chrome.tabs.getCurrent().then((tab) => (window.__cameraBrowserTabId = tab?.id));
 
 const $ = (id) => document.getElementById(id);

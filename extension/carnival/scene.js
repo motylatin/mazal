@@ -6,7 +6,7 @@ import { stripes, wood } from './textures.js';
  * picks them out (shared/glow.js only glows channels above its threshold).
  * GUESS, tuned by eye.
  */
-const BULB_GLOW = 2.4;
+const BULB_GLOW = 1.9;
 
 /**
  * The fairground around the booth: dusk sky, grass, background tents, a

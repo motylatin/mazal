@@ -47,7 +47,11 @@ function loop(tracker, engine) {
       const t = Math.max(started, lastT + 1);
       lastT = t;
       const { hand, world, label, pitch } = tracker.detect(video, t, engine.wantsFace());
-      send(Msg.GESTURES, { events: engine.update({ t, hand, world, label, pitch }) });
+      const events = engine.update({ t, hand, world, label, pitch });
+      // The cursor event carries the camera's shape so the page mini map can
+      // draw the pointing area in proportion (the engine works in fractions).
+      events[0].aspect = video.videoWidth / video.videoHeight || 4 / 3;
+      send(Msg.GESTURES, { events });
       const report = perf.frame(started, performance.now());
       if (report) reportStatus({ perf: report });
     }

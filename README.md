@@ -97,7 +97,11 @@ difference straight away:
 - **1. Your gestures**: on / off and action for each gesture, with a tick once you have tried it,
   and **Smart pose recognition** (MediaPipe's trained pose model helps the hand-written rules;
   the live panel shows what it sees).
-- **2. Pointing and clicking**: area size and pin, with click targets and links to try.
+- **2. Pointing and clicking**: area size and pin (a pinned area works like a touchpad: the cursor
+  waits while your hand is outside it), the pointing map switch, and click targets and links to try.
+
+A small **pointing map** in the bottom-right corner of every other page shows the pointing area
+and your hand in it, without the camera picture (turn it off in section 2).
 - **3. Scrolling**: scroll speed and head-tilt options, with a box to scroll.
 - **4. Slice**: sensitivity and direction.
 - **5. Back up settings**, and some text for reading practice.

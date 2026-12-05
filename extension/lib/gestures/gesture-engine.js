@@ -15,9 +15,10 @@ import { normalizeSettings } from '../settings.js';
  *   progress:number, paused:boolean, scrollDir:-1|0|1,
  *   zone:{x:number,y:number,w:number,h:number}|null, hand:{x:number,y:number}|null,
  *   sliceProgress:number, sliceHint:string|null, pinch:number,
- *   label:{name:string, score:number}|null}} CursorEvent
+ *   label:{name:string, score:number}|null, zoneState:'inside'|'edge'|'outside'|null}} CursorEvent
  *   (`pinch` is 0..1: how close the fingers are to a click.)
  *   (`label` is what MediaPipe's pose classifier sees, for the practice page.)
+ *   (`zoneState` is where the hand is relative to the pointing area, see PointerZone.handState.)
  *   (`zone` and `hand` are camera-frame fractions, mirrored, for drawing a preview.)
  * @typedef {{type:string, x:number, y:number, via:string}} ActionEvent
  *   A gesture's assigned action (click, openInNewTab, closeTab, goBack, ...);
@@ -61,7 +62,7 @@ export class GestureEngine {
     this.head = new HeadTiltScroller(config.head);
     this.settings = normalizeSettings(settings);
     this.slice = new SliceDetector(this.sliceConfig());
-    this.zone = new PointerZone(this.settings.zoneWidth, this.settings.zoneHeight);
+    this.zone = new PointerZone(this.settings.zoneWidth, this.settings.zoneHeight, { exitMargin: config.pointer.pinnedExitMargin });
     this.applyPin();
     this.applyHeadAuto();
     this.hand = null;           // smoothed hand position, camera space
@@ -189,7 +190,7 @@ export class GestureEngine {
     if (this.pose !== prevPose) this.onPoseChange(prevPose, t, events, cam);
 
     this.scrollDir = 0;
-    if (!this.paused && this.hand && !this.lockedAt) this.cursor = this.zone.map(this.hand);
+    if (!this.paused && this.hand && !this.lockedAt) this.cursor = this.zone.map(this.hand) ?? this.cursor;
     this.rememberCursor(t);
     if (!this.paused && this.settings.gestures.twoFingerScroll.enabled) this.handScroll(cam, dt, events);
     if (this.isActive('slice')) {
@@ -373,6 +374,7 @@ export class GestureEngine {
       sliceHint: this.sliceState.hint,
       pinch: this.pinchState.closeness,
       label: this.label,
+      zoneState: this.hand ? this.zone.handState(this.hand) : null,
     };
   }
 }

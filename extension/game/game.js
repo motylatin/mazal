@@ -31,7 +31,7 @@ const rand = (a, b) => a + Math.random() * (b - a);
 const randInt = (a, b) => Math.floor(rand(a, b + 1));
 const GRAVITY = 9;
 /** Bloom on the glowing prisms and sparks (see shared/glow.js). GUESS values, tuned by eye. */
-const GLOW = { strength: 0.6, radius: 0.4, threshold: 1 };
+const GLOW = { strength: 0.55, radius: 0.2, threshold: 1.3 };
 
 // ---------- three.js scene ----------
 

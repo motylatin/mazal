@@ -49,7 +49,7 @@ export class Monitor {
     $('slice-hint').textContent = text;
   }
 
-  drawZone({ zone, hand }) {
+  drawZone({ zone, hand, zoneState }) {
     const { zoneEl, handEl } = this;
     if (zone && !this.dragging) {
       if (!this.zone) queueMicrotask(() => this.renderNote());
@@ -61,16 +61,15 @@ export class Monitor {
     }
     if (!zone || !hand) {
       handEl.setAttribute('cx', '-1');
-      zoneEl.classList.remove('dragging');
+      zoneEl.classList.remove('dragging', 'outside');
       return;
     }
     handEl.setAttribute('cx', hand.x);
     handEl.setAttribute('cy', hand.y);
-    // On (or past) an edge of an unpinned box means it is being dragged along.
-    const eps = 0.002;
-    const atEdge =
-      hand.x <= zone.x + eps || hand.x >= zone.x + zone.w - eps || hand.y <= zone.y + eps || hand.y >= zone.y + zone.h - eps;
-    zoneEl.classList.toggle('dragging', atEdge && !this.pinned);
+    // Orange: an unpinned box being dragged along, or the hand outside a
+    // pinned one (the cursor is frozen until it comes back).
+    zoneEl.classList.toggle('dragging', zoneState === 'edge');
+    zoneEl.classList.toggle('outside', zoneState === 'outside');
   }
 
   drawPinch({ visible, mode, pinch = 0 }) {

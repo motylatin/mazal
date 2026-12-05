@@ -59,6 +59,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   /** Pointing area size, fractions of the camera picture. */
   zoneWidth: 0.32,
   zoneHeight: 0.19,
+  /** Show a small map of the pointing area and your hand in the corner of every page. */
+  miniMap: true,
   /** Pinned: the area stays put instead of following the hand at its edges. */
   zonePinned: false,
   /** Top-left of the pinned area, or null to pin wherever it currently is. */

@@ -20,6 +20,12 @@ export const CONFIG = Object.freeze({
     /** One-euro filter: lower minCutoff = smoother but laggier when still; higher beta = less lag when moving fast. */
     minCutoff: 1.2,
     beta: 4,
+    /**
+     * GUESS: a pinned area freezes the cursor once the hand is this far
+     * (frame fraction) outside it, and lets go again only when the hand is
+     * back inside, so a hand resting on the edge does not flicker.
+     */
+    pinnedExitMargin: 0.02,
   },
 
   pose: {

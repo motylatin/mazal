@@ -17,7 +17,7 @@ const SLIDERS = {
   headAutoCalibrateSec: (v) => `${v} s`,
 };
 
-const CHECKBOXES = ['smartPoses', 'reverseHead', 'headAutoCalibrate'];
+const CHECKBOXES = ['smartPoses', 'miniMap', 'reverseHead', 'headAutoCalibrate'];
 
 function gestureRow(name, info, state, tried) {
   const tr = document.createElement('tr');
