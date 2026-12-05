@@ -29,10 +29,12 @@ There is no build step: `extension/` is loaded unpacked as-is.
   backup), `tracker.js` (MediaPipe wrapper), `messages.js`, `gestures/` (pure gesture logic,
   including `shape-recognizer.js`, a $P/$Q-style point-cloud matcher for air shapes).
 - `extension/content/content.js`: cursor overlay and page actions. Plain script (not a
-  module), also loaded by extension pages.
+  module), also loaded by extension pages. Runs in every frame; only the top frame acts, and a
+  click on a cross-origin iframe is relayed to that frame through the service worker (`FRAME_CLICK`).
 - `extension/setup/`: the one settings and practice page (also the manifest's options page).
   `setup.js` wires it; `controls.js` (settings form), `monitor.js` (live camera panel and
-  meters), `backup.js` (save / load file). Put a new setting's control in the card for its
+  meters), `backup.js` (save / load file), `pinch-test.js` + `pinch-trial.js` (pinch test UI and
+  its pure scorer). Put a new setting's control in the card for its
   gesture, next to a way to try it.
 - `extension/popup/`, `extension/games/` (game list), `extension/game/` (Prism Slash; levels and
   the in-level ramp in `levels.js`), `extension/carnival/` (Carnival Pop!), `extension/tree/`

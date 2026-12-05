@@ -73,8 +73,9 @@ export class GestureEngine {
     this.hand = null;           // smoothed hand position, camera space
     this.label = null;          // classifier label for this frame
     this.sliceState = { fired: false, progress: 0, hint: null };
-    this.pinch = new PinchDetector(config.pinch);
+    this.pinch = new PinchDetector(this.pinchConfig());
     this.pinchState = { active: null, started: null, closeness: 0 };
+    this.lostSince = null;      // when the hand was last lost (pinch grace)
     this.openCursor = null;     // cursor while the fingers were last apart (click rewind)
     this.history = [];          // recent {t, x, y} cursor positions
     this.shapes = new ShapeRecognizer(Object.keys(SHAPE_GESTURES));
@@ -101,6 +102,7 @@ export class GestureEngine {
     this.zone.resize(this.settings.zoneWidth, this.settings.zoneHeight);
     this.applyPin();
     this.slice.configure(this.sliceConfig());
+    this.pinch.configure(this.pinchConfig());
     this.applyHeadAuto();
   }
 
@@ -112,6 +114,11 @@ export class GestureEngine {
   applyPin() {
     if (this.settings.zonePinned) this.zone.pin(this.settings.zonePin);
     else this.zone.unpin();
+  }
+
+  pinchConfig() {
+    const { levels, ...base } = this.cfg.pinch;
+    return { ...base, ...levels[clampIndex(this.settings.pinchSensitivity, levels)] };
   }
 
   sliceConfig() {
@@ -177,6 +184,19 @@ export class GestureEngine {
     this.lastT = t;
     const events = [];
 
+    // Tracking often drops for a frame or two as thumb and finger meet. A
+    // short loss keeps the pinch detector's state (so the hand coming back
+    // pinched is neither a second click nor an unarmed miss), and a pinch in
+    // progress stays frozen through it.
+    const grace = this.cfg.pinch.lostGraceMs;
+    if (hand) {
+      if (this.lostSince !== null && t - this.lostSince > grace) this.pinch.reset();
+      this.lostSince = null;
+    } else {
+      this.lostSince ??= t;
+      if (PINCHES.has(this.pose) && t - this.lostSince <= grace) return [this.cursorEvent(t)];
+    }
+
     let measured = null;
     let cam = null; // hand position in camera space, mirrored so +x is the user's right
     if (hand) {
@@ -230,7 +250,6 @@ export class GestureEngine {
   /** Debounces per-frame poses: a new pose must hold for `stableFrames` frames. */
   updateStablePose(measured, t) {
     if (!measured) {
-      this.pinch.reset();
       this.pinchState = { active: null, started: null, closeness: 0 };
       this.pose = null;
       this.candidate = null;
@@ -298,8 +317,10 @@ export class GestureEngine {
     this.lockedAt = LOCKING.has(this.pose) ? { ...lockAt } : null;
     if (this.lockedAt) this.cursor = { ...this.lockedAt };
     this.candidateCursor = null;
-    if (this.pose === Pose.PINCH) this.trigger('indexPinch', events);
-    if (this.pose === Pose.PINCH_MIDDLE) this.trigger('middlePinch', events);
+    // Only a fresh pinch acts; a pinch resumed after a tracking drop does not.
+    const fresh = this.pinchState.started !== null;
+    if (fresh && this.pose === Pose.PINCH) this.trigger('indexPinch', events);
+    if (fresh && this.pose === Pose.PINCH_MIDDLE) this.trigger('middlePinch', events);
   }
 
   /**

@@ -18,6 +18,9 @@ export const Msg = Object.freeze({
   PAGE_GESTURES: 'page-gestures',
   // content -> background
   OPEN_IN_NEW_TAB: 'open-in-new-tab',
+  // content (a frame) -> background -> content (every frame of that tab):
+  // click inside a cross-origin iframe, which the parent page cannot reach
+  FRAME_CLICK: 'frame-click',
   // popup / permission page -> background
   START: 'start',
   STOP: 'stop',

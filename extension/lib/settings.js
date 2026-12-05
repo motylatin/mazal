@@ -72,6 +72,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   zonePinned: false,
   /** Top-left of the pinned area, or null to pin wherever it currently is. */
   zonePin: null,
+  /** Pinch sensitivity, 1 (fingers must really touch) .. 5 (a near touch clicks). */
+  pinchSensitivity: 3,
   /** Slice sensitivity, 1 (strict) .. 5 (easy). */
   sliceSensitivity: 2,
   /** 'either' | 'right' (user's left to right) | 'left'. */

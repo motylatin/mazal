@@ -3,6 +3,7 @@ import { ACTIONS, loadSettings } from '../lib/settings.js';
 import { bindBackup } from './backup.js';
 import { bindControls, markTried, renderControls } from './controls.js';
 import { Monitor } from './monitor.js';
+import { PinchTest } from './pinch-test.js';
 
 /**
  * Settings and practice in one page: each setting sits next to a place to
@@ -20,6 +21,13 @@ chrome.tabs.getCurrent().then((tab) => (window.__cameraBrowserTabId = tab?.id));
 
 const $ = (id) => document.getElementById(id);
 const monitor = new Monitor();
+const pinchTest = new PinchTest({
+  start: $('pinch-test-start'),
+  arena: $('pinch-arena'),
+  target: $('pinch-target'),
+  msg: $('pinch-arena-msg'),
+  results: $('pinch-results'),
+});
 /** Gestures recognised on this page, ticked in the gesture table. */
 const tried = new Set();
 
@@ -45,6 +53,7 @@ function show(text) {
 }
 
 window.addEventListener('camerabrowser:gesture', ({ detail: e }) => {
+  pinchTest.onGesture(e);
   switch (e.type) {
     case 'cursor':
       monitor.update(e);

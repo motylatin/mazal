@@ -97,14 +97,16 @@ async function sendToTab(tab, events) {
   const msg = { type: Msg.PAGE_GESTURES, events, tabId: tab.id };
   if (isExtensionPage(tab)) return chrome.runtime.sendMessage(msg).catch(() => {});
   try {
-    return await chrome.tabs.sendMessage(tab.id, msg);
+    // Only the top frame draws the cursor and acts; iframes get clicks
+    // through FRAME_CLICK.
+    return await chrome.tabs.sendMessage(tab.id, msg, { frameId: 0 });
   } catch {
     // No content script: either a restricted page (chrome://, Web Store) or a
     // tab that was open before the extension was installed. Inject once.
     if (!injectAttempted.has(tab.id)) {
       injectAttempted.add(tab.id);
       chrome.scripting
-        .executeScript({ target: { tabId: tab.id }, files: ['content/content.js'] })
+        .executeScript({ target: { tabId: tab.id, allFrames: true }, files: ['content/content.js'] })
         .catch(() => {});
     }
     return undefined;
@@ -211,6 +213,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       return true; // async response
     case Msg.OPEN_IN_NEW_TAB:
       openInNewTab(msg.url, sender);
+      return false;
+    case Msg.FRAME_CLICK:
+      // A frame cannot tell which frameId its iframe element has, so the
+      // click goes to every frame of the tab; the right one recognises
+      // itself by size and origin (see content.js).
+      if (sender.tab?.id != null) chrome.tabs.sendMessage(sender.tab.id, msg).catch(() => {});
       return false;
     case Msg.START:
       startCamera().then(() => sendResponse({ ok: true }));

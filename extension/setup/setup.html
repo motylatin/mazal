@@ -86,6 +86,19 @@
           <button class="target small" data-count="0">Small</button>
           <a class="target-link" href="#clicked">a text link</a>
         </div>
+        <h3 id="pinch-test">Pinch test</h3>
+        <label class="row">Pinch sensitivity <input type="range" id="pinchSensitivity" min="1" max="5" step="1"><output id="pinchSensitivity-out"></output></label>
+        <p class="note">Lower: thumb and finger must really touch (fewer accidental clicks). Higher: a near touch
+           already clicks (fewer missed pinches).</p>
+        <p>Measure how well clicking works for you: pinch on 10 dots, then point around for 15 seconds without
+           pinching. Run it again after changing the sensitivity to compare.</p>
+        <button id="pinch-test-start" class="secondary">Start pinch test</button>
+        <div id="pinch-arena" class="pinch-arena" hidden>
+          <p id="pinch-arena-msg" class="pinch-arena-msg"></p>
+          <button id="pinch-target" class="pinch-target" aria-label="Pinch target"></button>
+        </div>
+        <div id="pinch-results" class="pinch-results" hidden></div>
+
         <p>Use your new-tab gesture on these links (here they only report, nothing opens):</p>
         <ul class="links">
           <li><a href="https://en.wikipedia.org/wiki/Gesture_recognition">Gesture recognition (Wikipedia)</a></li>

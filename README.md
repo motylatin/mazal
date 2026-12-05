@@ -20,7 +20,9 @@ no video ever leaves your computer.
 - **Air-mouse pointing**: a small "pointing area" in the camera picture maps to the screen, so
   small hand movements cover the page. Push past its edge and it slides along with your hand.
 - **Pinch to click** and **middle-finger pinch to open a link in a new tab**, with a ring on the
-  cursor that closes in as your fingers approach.
+  cursor that closes in as your fingers approach. Clicks reach buttons inside web components
+  and iframes (cookie banners, embedded players), and the **pinch test** on the Settings page
+  measures hits, missed pinches and phantom clicks for each sensitivity level.
 - **Scrolling** with a two-finger joystick, or by tilting your head while no hand is in view.
 - **Close a tab** with a quick flat-hand slice (with a slice animation).
 - **Pause** with an open palm; a badge in the top-left corner shows while paused.
@@ -58,7 +60,10 @@ Tips:
 - Pinch like picking up a crumb; the other fingers can stay relaxed. Open the fingers fully
   before the next click. The click lands where you were pointing when your fingers started to
   close.
-- Clicks snap to a link or button within ~30 px of the cursor.
+- If pinches miss, raise **Pinch sensitivity**; if clicks happen on their own, lower it. The
+  pinch test tells you which.
+- Clicks snap to a link or button within ~30 px of the cursor, unless something clickable is
+  right under it.
 - The popup shows tracking speed. Under ~20 frames per second, clicks will feel slow.
 
 ## Install
@@ -98,7 +103,8 @@ difference straight away:
   and **Smart pose recognition** (MediaPipe's trained pose model helps the hand-written rules;
   the live panel shows what it sees).
 - **2. Pointing and clicking**: area size and pin (a pinned area works like a touchpad: the cursor
-  waits while your hand is outside it), the pointing map switch, and click targets and links to try.
+  waits while your hand is outside it), the pointing map switch, click targets and links to try,
+  pinch sensitivity, and the pinch test (10 dots, then 15 s of pointing without pinching).
 
 A small **pointing map** in the bottom-right corner of every other page shows the pointing area
 and your hand in it, without the camera picture (turn it off in section 2).
@@ -168,8 +174,7 @@ npm test          # unit tests (node:test) for gesture logic, game rules and set
 
 ## Known limits
 
-- Clicks are synthetic events. Links, buttons and form fields work; a few sites that only
-  accept "trusted" input may ignore them.
+- Clicks are synthetic events (the full pointer / mouse sequence with coordinates). Links,
+  buttons and form fields work; a few sites that only accept "trusted" input may ignore them.
 - Built-in pages (`chrome://…`, the Web Store, the new tab page) do not allow extensions to
   draw on them, so the cursor is hidden there. The slice still closes them (without animation).
-- Clicks inside cross-origin iframes (embedded videos, some ads) are not supported.

@@ -29,6 +29,7 @@ test('thumb equally close to index and middle fingertips is neither pinch', () =
   m.pinchRatio = 0.1;
   m.middlePinchRatio = 0.11;
   const d = new PinchDetector(CONFIG.pinch);
+  d.update({ ...m, pinchRatio: 1, middlePinchRatio: 1 }); // fingers open first: armed
   assert.equal([d.update(m), d.update(m), d.update(m)].some((o) => o.active), false);
   m.middlePinchRatio = 0.2;
   assert.equal([d.update(m), d.update(m)].at(-1).active, 'index');
