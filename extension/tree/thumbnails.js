@@ -21,7 +21,7 @@ export class Thumbnailer {
     const key = new THREE.DirectionalLight(0xffffff, 1.6);
     key.position.set(1, 2, 3);
     this.scene.add(key);
-    this.camera = new THREE.PerspectiveCamera(30, 1, 0.1, 20);
+    this.camera = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
     this.box = new THREE.Box3();
   }
 

@@ -6,7 +6,8 @@
 export class TreeHud {
   /**
    * @param {{select(kind):void, dragStart(kind, pointerId, x, y):void, finish():void,
-   *          restart():void, start():void, mute():void, turn(dir):void, zoom(dir):void}} actions
+   *          restart():void, start():void, mute():void, turn(dir):void, zoom(dir):void,
+   *          chooseTree(id):void, changeTree():void, skipIntro():void}} actions
    */
   constructor(actions, { tapSlopPx = 8 } = {}) {
     this.actions = actions;
@@ -22,6 +23,8 @@ export class TreeHud {
     this.$('btn-in').addEventListener('click', () => actions.zoom(-1));
     this.$('btn-out').addEventListener('click', () => actions.zoom(1));
     this.$('btn-start').addEventListener('click', () => actions.start());
+    this.$('btn-skip').addEventListener('click', () => actions.skipIntro());
+    for (const b of document.querySelectorAll('[data-change-tree]')) b.addEventListener('click', () => actions.changeTree());
     for (const b of document.querySelectorAll('[data-restart]')) b.addEventListener('click', () => actions.restart());
   }
 
@@ -145,6 +148,37 @@ export class TreeHud {
     el.style.top = `${y}px`;
     this.$('floats').append(el);
     el.addEventListener('animationend', () => el.remove());
+  }
+
+  /** @param {{id:string, name:string, thumb:string}[]} types */
+  buildTreePicker(types) {
+    this.$('tree-picker').replaceChildren(...types.map((t) => {
+      const b = document.createElement('button');
+      b.className = 'tree-choice';
+      b.dataset.tree = t.id;
+      const img = document.createElement('img');
+      img.src = t.thumb;
+      img.alt = '';
+      const label = document.createElement('span');
+      label.textContent = t.name;
+      b.append(img, label);
+      b.addEventListener('click', () => this.actions.chooseTree(t.id));
+      return b;
+    }));
+  }
+
+  setTreeChoice(id) {
+    for (const b of document.querySelectorAll('.tree-choice')) b.classList.toggle('on', b.dataset.tree === id);
+  }
+
+  /** Intro and finale hide the play controls (the intro offers Skip). */
+  setIntro(on) {
+    this.$('btn-skip').hidden = !on;
+    document.body.classList.toggle('cinematic', on);
+  }
+
+  setFinale(on) {
+    document.body.classList.toggle('cinematic', on);
   }
 
   setPaused(paused) {

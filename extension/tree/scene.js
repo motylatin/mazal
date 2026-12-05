@@ -7,26 +7,42 @@ import { canvasTexture, mergeGeometries, placed } from './geometry.js';
  * (houses, windows, lamps, little firs) are instanced to keep draw calls low
  * on phones.
  */
-export function buildTownSquare(scene, { snow: snowCfg, treeRadius }) {
+export function buildTownSquare(scene, { snow: snowCfg }) {
   scene.fog = new THREE.Fog(0x2a2f5a, 40, 95);
   scene.add(sky());
   scene.add(new THREE.HemisphereLight(0x9fb4ff, 0x40384f, 1.1));
-  const moon = new THREE.DirectionalLight(0xc8d4ff, 0.9);
-  moon.position.set(-20, 30, 15);
+  // Moonlight casts the only shadows: a tight box round the tree keeps the
+  // shadow map small enough for phones.
+  const moon = new THREE.DirectionalLight(0xc8d4ff, 1.1);
+  moon.position.set(-14, 26, 12);
+  moon.castShadow = true;
+  moon.shadow.mapSize.set(1024, 1024);
+  Object.assign(moon.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 5, far: 70 });
+  moon.shadow.bias = -0.0008;
+  moon.shadow.normalBias = 0.04;
   scene.add(moon);
   // Warm light from the lamps around the tree.
   const warm = new THREE.PointLight(0xffb36b, 60, 30, 1.6);
   warm.position.set(6, 6, 8);
   scene.add(warm);
 
-  scene.add(ground(treeRadius));
-  scene.add(houses());
+  scene.add(ground());
+  const town = houses();
+  scene.add(town.group);
   const lamps = streetLamps();
   scene.add(lamps);
   scene.add(littleFirs());
   const snow = new Snowfall(snowCfg);
   scene.add(snow.points);
-  return { update: (dt) => snow.update(dt) };
+  const smoke = new ChimneySmoke(town.chimneys);
+  scene.add(smoke.points);
+  return {
+    update(dt) {
+      snow.update(dt);
+      smoke.update(dt);
+      town.twinkle(dt);
+    },
+  };
 }
 
 function sky() {
@@ -64,7 +80,7 @@ function sky() {
   return g;
 }
 
-function ground(treeRadius) {
+function ground() {
   const g = new THREE.Group();
   const snowTex = canvasTexture(256, (c, s) => {
     c.fillStyle = '#eef3ff';
@@ -77,6 +93,7 @@ function ground(treeRadius) {
     }
   }, { repeat: [14, 14] });
   const snow = new THREE.Mesh(new THREE.CircleGeometry(100, 48).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: snowTex }));
+  snow.receiveShadow = true;
   g.add(snow);
   // Cleared stone ring of the plaza, dusted with snow.
   const stoneTex = canvasTexture(256, (c, s) => {
@@ -95,13 +112,8 @@ function ground(treeRadius) {
   }, { repeat: [10, 3] });
   const plaza = new THREE.Mesh(new THREE.RingGeometry(10.5, 14, 64, 1).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: stoneTex }));
   plaza.position.y = 0.01;
+  plaza.receiveShadow = true;
   g.add(plaza);
-  // Tree skirt and snow drift around the base.
-  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(treeRadius, treeRadius + 0.4, 0.12, 40), new THREE.MeshLambertMaterial({ color: 0xa3161c }));
-  skirt.position.y = 0.06;
-  const trim = new THREE.Mesh(new THREE.TorusGeometry(treeRadius + 0.25, 0.18, 8, 48).rotateX(Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0xffffff }));
-  trim.position.y = 0.12;
-  g.add(skirt, trim);
   return g;
 }
 
@@ -127,6 +139,7 @@ function houses() {
   const roofColors = [0x4a2f2a, 0x3a3f5a, 0x5a2a2a];
   const windowSpots = [];
   const doorSpots = [];
+  const homes = [];
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const c = new THREE.Color();
@@ -155,6 +168,7 @@ function houses() {
       }
     }
     doorSpots.push({ pos, q: q.clone(), lx: 0, ly: 0.9, z: d / 2 + 0.02 });
+    homes.push({ pos, q: q.clone(), w, h, d });
   }
   const winGeo = new THREE.PlaneGeometry(0.9, 1.1);
   const windows = new THREE.InstancedMesh(winGeo, new THREE.MeshBasicMaterial(), windowSpots.length);
@@ -170,7 +184,100 @@ function houses() {
     doors.setMatrixAt(i, m.compose(local, s.q, new THREE.Vector3(1, 1, 1)));
   });
   g.add(walls, roofs, snows, windows, doors);
-  return g;
+  const extras = houseExtras(homes);
+  g.add(...extras.meshes);
+  return { group: g, chimneys: extras.chimneys, twinkle: extras.twinkle };
+}
+
+/**
+ * Festive touches on every house: a chimney, a door wreath and a string of
+ * coloured bulbs along the eaves that slowly changes colour.
+ */
+function houseExtras(homes) {
+  const m = new THREE.Matrix4();
+  const v = new THREE.Vector3();
+  const one = new THREE.Vector3(1, 1, 1);
+  const chimneys = [];
+  const chimneyMesh = new THREE.InstancedMesh(
+    mergeGeometries([placed(new THREE.BoxGeometry(0.9, 2.2, 0.9), { y: 1.1 }), placed(new THREE.BoxGeometry(1.1, 0.2, 1.1), { y: 2.25 })]),
+    new THREE.MeshLambertMaterial({ color: 0x7a3a2a }), homes.length,
+  );
+  const wreathMesh = new THREE.InstancedMesh(
+    mergeGeometries([new THREE.TorusGeometry(0.32, 0.11, 6, 14)]),
+    new THREE.MeshLambertMaterial({ color: 0x1f6b3a }), homes.length,
+  );
+  const bowMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.1, 6, 4), new THREE.MeshBasicMaterial({ color: 0xd42a3c }), homes.length);
+  const bulbs = [];
+  homes.forEach((home, i) => {
+    const { pos, q, w, h, d } = home;
+    // Chimney on the back half of the roof.
+    v.set(w * 0.25, h, -d * 0.15).applyQuaternion(q).add(pos);
+    chimneyMesh.setMatrixAt(i, m.compose(v, q, one));
+    chimneys.push(v.clone().setY(h + 2.4));
+    v.set(0, 1.5, d / 2 + 0.06).applyQuaternion(q).add(pos);
+    wreathMesh.setMatrixAt(i, m.compose(v, q, one));
+    v.set(0, 1.2, d / 2 + 0.12).applyQuaternion(q).add(pos);
+    bowMesh.setMatrixAt(i, m.compose(v, q, one));
+    // Bulbs hang in shallow loops under the front eave.
+    const n = Math.round(w * 2);
+    for (let k = 0; k <= n; k++) {
+      const t = k / n;
+      const sag = Math.sin(((t * n) % 2) / 2 * Math.PI) * 0.25;
+      bulbs.push(v.set((t - 0.5) * w * 1.1, h - 0.1 - sag, d / 2 + 0.35).applyQuaternion(q).add(pos).clone());
+    }
+  });
+  const bulbMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 6, 4), new THREE.MeshBasicMaterial(), bulbs.length);
+  const palette = [0xff4b5c, 0xffd23f, 0x4fd67a, 0x4fb4ff, 0xff8fd1].map((x) => new THREE.Color(x));
+  bulbs.forEach((b, i) => {
+    bulbMesh.setMatrixAt(i, m.makeTranslation(b.x, b.y, b.z));
+    bulbMesh.setColorAt(i, palette[i % palette.length]);
+  });
+  let t = 0;
+  let step = 0;
+  return {
+    meshes: [chimneyMesh, wreathMesh, bowMesh, bulbMesh],
+    chimneys,
+    twinkle(dt) {
+      t += dt;
+      if (t < 0.8) return;
+      t = 0;
+      step += 1;
+      bulbs.forEach((_, i) => bulbMesh.setColorAt(i, palette[(i + step) % palette.length]));
+      bulbMesh.instanceColor.needsUpdate = true;
+    },
+  };
+}
+
+/** Soft smoke puffs rising from the chimneys and drifting with the wind. */
+class ChimneySmoke {
+  constructor(chimneys) {
+    this.sources = chimneys.filter((_, i) => i % 2 === 0);
+    this.perSource = 14;
+    const count = this.sources.length * this.perSource;
+    this.age = new Float32Array(count).map(() => Math.random() * 4);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+    const tex = canvasTexture(64, (c, s) => {
+      const grd = c.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+      grd.addColorStop(0, 'rgba(220,220,235,.55)');
+      grd.addColorStop(1, 'rgba(220,220,235,0)');
+      c.fillStyle = grd;
+      c.fillRect(0, 0, s, s);
+    });
+    this.points = new THREE.Points(geo, new THREE.PointsMaterial({ size: 2.2, map: tex, transparent: true, depthWrite: false }));
+    this.points.frustumCulled = false;
+  }
+
+  update(dt) {
+    const pos = this.points.geometry.attributes.position;
+    for (let i = 0; i < this.age.length; i++) {
+      this.age[i] = (this.age[i] + dt) % 4;
+      const a = this.age[i];
+      const src = this.sources[Math.floor(i / this.perSource)];
+      pos.setXYZ(i, src.x + a * 0.6, src.y + a * 1.1, src.z + Math.sin(a + i) * 0.2);
+    }
+    pos.needsUpdate = true;
+  }
 }
 
 /** Instanced lamp posts with glowing lanterns. */
@@ -207,6 +314,7 @@ function streetLamps() {
     glow.scale.setScalar(3.2);
     g.add(glow);
   }
+  posts.castShadow = true;
   g.add(posts, lanterns);
   return g;
 }

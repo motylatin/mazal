@@ -101,6 +101,26 @@ export class TreeAudio {
     this.tone(1400, { at: 0.15, dur: 0.55, vol: 0.06, slideTo: 300 });
   }
 
+  /** A present set down in the snow. */
+  thud() {
+    this.tone(110, { dur: 0.15, vol: 0.25, slideTo: 70 });
+    this.hiss({ dur: 0.12, vol: 0.12, freq: 600, q: 0.6, type: 'lowpass' });
+  }
+
+  /** The snow gust that mixes the pile. */
+  gust(seconds) {
+    this.hiss({ dur: seconds, vol: 0.35, freq: 300, q: 0.8, slideTo: 1800 });
+    this.hiss({ at: seconds * 0.4, dur: seconds * 0.7, vol: 0.2, freq: 1800, q: 1, slideTo: 400 });
+    for (let i = 0; i < 6; i++) this.chime(2000 + Math.random() * 1500, 0.2 + Math.random() * seconds, 0.04);
+  }
+
+  /** Rising shimmer while the camera climbs the tree. */
+  rise(seconds) {
+    this.tone(220, { dur: seconds, vol: 0.08, type: 'triangle', slideTo: 660, attack: 0.5 });
+    this.tone(330, { dur: seconds, vol: 0.05, type: 'sine', slideTo: 990, attack: 0.5 });
+    for (let i = 0; i < 8; i++) this.chime(1046 + i * 150, (i / 8) * seconds, 0.04);
+  }
+
   /** Dropped on the tree. */
   place() {
     this.chime(1568, 0, 0.1);

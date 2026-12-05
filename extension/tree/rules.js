@@ -32,14 +32,15 @@ export function parseKind(key) {
  * Scatters presents on a ring around the tree without overlaps. Rejection
  * sampling with a slowly shrinking gap, so it always finishes even when the
  * ring is crowded.
+ * @param {number[]} [sizes] keep these sizes (re-laying an existing pile)
  * @returns {{x:number, z:number, size:number, turn:number}[]}
  */
-export function layoutPresents(count, { inner, outer }, rng = Math.random) {
+export function layoutPresents(count, { inner, outer }, rng = Math.random, sizes = null) {
   const out = [];
   let gap = 0.25;
   let tries = 0;
   while (out.length < count) {
-    const size = 0.9 + rng() * 0.7;
+    const size = sizes?.[out.length] ?? 0.9 + rng() * 0.7;
     // sqrt keeps the density even across the ring's area.
     const r = Math.sqrt(inner * inner + rng() * (outer * outer - inner * inner));
     const a = rng() * Math.PI * 2;
@@ -79,7 +80,36 @@ export class TreeRound {
         contents.push({ bomb: false, kind: kindKey(type.id, Math.floor(rng() * type.colors)) });
       }
     }
-    this.presents = shuffle(contents, rng).map((c, id) => ({ id, ...c, opened: false }));
+    this.presents = shuffle(contents, rng).map((c, id) => ({ id, ...c, opened: false, carrier: null }));
+    this.assignCarriers(config.intro ?? { deliveries: 0, thieves: 0 });
+  }
+
+  /**
+   * Picks the presents that townspeople carry in during the intro. Every
+   * bomb among them is carried by a thief (`carrier: 'thief'`), the rest by
+   * neighbours. Other bombs are already in the pile, so watching the
+   * thieves never makes the round safe.
+   */
+  assignCarriers({ deliveries, thieves }) {
+    const bombs = shuffle(this.presents.filter((p) => p.bomb), this.rng).slice(0, thieves);
+    const gifts = shuffle(this.presents.filter((p) => !p.bomb), this.rng).slice(0, Math.max(0, deliveries - bombs.length));
+    for (const p of bombs) p.carrier = 'thief';
+    for (const p of gifts) p.carrier = 'neighbor';
+  }
+
+  /** Presents brought in during the intro, in a random arrival order. */
+  get deliveries() {
+    return shuffle(this.presents.filter((p) => p.carrier), this.rng);
+  }
+
+  /**
+   * Mixes what is inside the unopened presents (the snow gust after the
+   * intro), so the player can't tell which ones the thieves left.
+   */
+  reshuffle() {
+    const closed = this.presents.filter((p) => !p.opened);
+    const contents = shuffle(closed.map(({ bomb, kind }) => ({ bomb, kind })), this.rng);
+    closed.forEach((p, i) => Object.assign(p, contents[i], { carrier: null }));
   }
 
   get playing() {

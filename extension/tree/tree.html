@@ -39,8 +39,10 @@
   <section class="panel" data-panel="start" hidden>
     <h1 class="logo">Town Square <span>Tree</span></h1>
     <p class="lead">The big tree in the town square is bare! Open the presents, find decorations and hang them anywhere on the tree.</p>
+    <h2>Pick your tree</h2>
+    <div id="tree-picker" class="tree-picker"></div>
     <ul class="how">
-      <li>🎁 <b>Tap a present</b> to open it. Some hide a bomb: each bomb costs a ❤️.</li>
+      <li>🎁 <b>Tap a present</b> to open it. Sneaky thieves hid bombs in some: each bomb costs a ❤️.</li>
       <li>🎄 <b>Drag a decoration</b> onto the tree, or tap it and then tap the tree. Drag it off again to take it back.</li>
       <li>👀 <b>Drag the sky</b> to walk around the tree; scroll or pinch to zoom.</li>
       <li>⭐ Press <b>Finish</b> when you love your tree.</li>
@@ -55,7 +57,7 @@
   <section class="panel small" data-panel="finished" hidden>
     <h1>Beautiful!</h1>
     <p id="finished-text"></p>
-    <div class="buttons"><button data-restart>↺ Play again</button></div>
+    <div class="buttons"><button data-restart>↺ Play again</button><button class="alt" data-change-tree>🎄 Change tree</button></div>
   </section>
 
   <section class="panel small" data-panel="lost" hidden>
@@ -64,9 +66,11 @@
     <p id="lost-text" class="sub"></p>
     <div class="buttons">
       <button data-restart>↺ Play again</button>
-      <a class="back" href="../games/games.html">← All games</a>
+      <button class="alt" data-change-tree>🎄 Change tree</button>
     </div>
   </section>
+
+  <button id="btn-skip" class="skip" hidden>Skip ▶</button>
 
   <div id="paused" class="paused" hidden>
     <p>Paused</p>

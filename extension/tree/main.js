@@ -5,7 +5,9 @@ import { DECORATIONS, decorationById, decorationCatalog } from './decorations.js
 import { Burst, CartoonBoom, Confetti, Firework, Tween } from './fx.js';
 import { ResourceKit } from './geometry.js';
 import { PointerInput } from './input.js';
+import { Intro } from './intro.js';
 import { OrbitCamera } from './orbit.js';
+import { Strollers } from './people.js';
 import { PresentPile, buildBomb } from './presents.js';
 import { TreeRound, kindKey, layoutPresents, parseKind } from './rules.js';
 import { buildTownSquare } from './scene.js';
@@ -16,6 +18,10 @@ import { TreeHud } from './ui.js';
 /**
  * Town Square Tree: open presents, collect decorations and hang them on the
  * big tree. Some presents hide (cartoon) bombs that cost a heart.
+ *
+ * A round opens with townspeople carrying in presents (thieves bring the
+ * bombs), then a snow gust mixes the pile. Finish flies the camera up the
+ * tree before the star lights.
  *
  * This file wires the parts together: rules.js holds the round's state,
  * the scene modules draw it, input.js turns pointers into intents and
@@ -36,12 +42,14 @@ const canvas = $('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, CONFIG.maxPixelRatio));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 250);
 const orbit = new OrbitCamera(camera, CONFIG.camera);
-const town = buildTownSquare(scene, { snow: CONFIG.snow, treeRadius: CONFIG.tree.baseRadius });
-const tree = new ChristmasTree(CONFIG.tree);
-scene.add(tree.group);
+const town = buildTownSquare(scene, { snow: CONFIG.snow });
+let tree = null; // built by setTreeType()
+const strollers = new Strollers(scene, CONFIG.strollers);
 const pile = new PresentPile(scene, CONFIG.presents);
 const kit = new ResourceKit();
 const thumbs = new Thumbnailer();
@@ -167,10 +175,37 @@ function placedAt(x, y, { loose = false } = {}) {
   return best;
 }
 
+// ---------- tree type ----------
+
+const treeTypeById = (id) => CONFIG.treeTypes.find((t) => t.id === id) ?? CONFIG.treeTypes[0];
+
+/** Swaps the tree model (only between rounds: decorations hang on its surface). */
+function setTreeType(id) {
+  const type = treeTypeById(id);
+  if (tree?.type === type) return;
+  if (tree) {
+    scene.remove(tree.group);
+    tree.dispose();
+  }
+  tree = new ChristmasTree(type);
+  scene.add(tree.group);
+  state.treeType = type.id;
+  hud.setTreeChoice(type.id);
+}
+
+/** Presents ring just outside the current tree's hem. */
+function presentRing() {
+  const { gap, width } = CONFIG.presentRing;
+  const inner = tree.type.baseRadius + gap;
+  return { inner, outer: inner + width };
+}
+
 // ---------- state ----------
 
 const state = {
-  mode: 'start', // start | playing | finished | lost
+  mode: 'start', // start | intro | playing | finale | finished | lost
+  treeType: null,
+  intro: null,
   round: null,
   selected: null, // kind chosen in the inventory for tap-to-place
   drag: null, // { obj, kind, placedId|null }
@@ -188,6 +223,7 @@ async function loadProgress() {
     const { treeProgress } = await chrome.storage.local.get('treeProgress');
     state.lastStar = treeProgress?.lastStar ?? null;
     state.muted = !!treeProgress?.muted;
+    state.treeType = treeProgress?.treeType ?? null;
   } catch {
     // Opened outside the extension: play without saving.
   }
@@ -196,7 +232,7 @@ async function loadProgress() {
 }
 
 function saveProgress() {
-  chrome.storage?.local.set({ treeProgress: { lastStar: state.lastStar, muted: state.muted } }).catch(() => {});
+  chrome.storage?.local.set({ treeProgress: { lastStar: state.lastStar, muted: state.muted, treeType: state.treeType } }).catch(() => {});
 }
 
 const playing = () => state.mode === 'playing' && state.round?.playing;
@@ -209,13 +245,57 @@ function newRound() {
   state.star = null;
   dropDrag();
   setSelected(null);
+  state.intro?.finish();
   state.round = new TreeRound(CONFIG, decorationCatalog());
-  pile.reset(layoutPresents(CONFIG.presents, CONFIG.presentRing));
-  orbit.autoSpin = 0;
-  state.mode = 'playing';
+  const deliveries = state.round.deliveries;
+  pile.reset(layoutPresents(CONFIG.presents, presentRing()), new Set(deliveries.map((d) => d.id)));
+  orbit.autoSpin = 0.06;
+  orbit.target.y = CONFIG.camera.target[1];
+  orbit.goal.distance = CONFIG.camera.distance * 1.35;
+  orbit.goal.phi = 1.15;
+  state.mode = 'intro';
   hud.showPanel(null);
-  hud.setPlaying(true);
+  hud.setPlaying(false);
+  hud.setIntro(true);
+  state.intro = new Intro(scene, pile, deliveries, CONFIG.intro, {
+    onDrop: () => audio.thud(),
+    onDone: () => {
+      state.intro = null;
+      gust();
+    },
+  });
   refreshHud();
+}
+
+/**
+ * A gust of snow lifts the presents and sets them down in new spots, while
+ * their contents are reshuffled, so watching the thieves can't give the
+ * bombs away. Then the round begins.
+ */
+function gust() {
+  hud.setIntro(false);
+  state.mode = 'gust';
+  state.round.reshuffle();
+  const sizes = pile.items.map((it) => it.size);
+  pile.scramble(layoutPresents(CONFIG.presents, presentRing(), Math.random, sizes), CONFIG.intro.gustSeconds);
+  audio.gust(CONFIG.intro.gustSeconds);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const r = presentRing().inner + 2;
+    state.effects.push(new Burst(scene, new THREE.Vector3(Math.cos(a) * r, 1.5, Math.sin(a) * r), {
+      color: 0xffffff, count: 120, speed: 5, size: 0.5, life: CONFIG.intro.gustSeconds + 0.4, gravity: -0.5,
+    }));
+  }
+  refreshHud();
+  setTimeout(() => {
+    if (state.mode !== 'gust') return;
+    state.mode = 'playing';
+    orbit.autoSpin = 0;
+    orbit.goal.distance = CONFIG.camera.distance;
+    orbit.goal.phi = 1.3;
+    hud.setPlaying(true);
+    refreshHud();
+  }, CONFIG.intro.gustSeconds * 1000 + 400);
 }
 
 function refreshHud() {
@@ -229,6 +309,9 @@ function refreshHud() {
 
 function hintText() {
   const r = state.round;
+  if (state.mode === 'intro') return 'Here come the neighbours with presents… but who are those sneaky ones?';
+  if (state.mode === 'gust') return 'Whoosh! A gust of snow mixed up the presents!';
+  if (state.mode === 'finale') return '';
   if (state.mode === 'finished') return 'What a tree! Drag to look around, or play again.';
   if (state.mode === 'lost') return 'Out of hearts!';
   if (state.drag?.placedId) return 'Drop it on the tree to move it, or off the tree to put it back.';
@@ -434,19 +517,24 @@ function finish() {
   const color = state.round.finish(CONFIG.starColors, state.lastStar);
   state.lastStar = color;
   saveProgress();
-  state.mode = 'finished';
+  state.mode = 'finale';
   setSelected(null);
   hud.setPlaying(false);
+  hud.setFinale(true);
   refreshHud();
-  orbit.zoom(CONFIG.camera.distance / orbit.goal.distance);
-  orbit.goal.phi = Math.min(orbit.goal.phi, 1.25);
-  audio.finish();
-  spawnStar(color);
-  setTimeout(() => {
-    if (state.mode !== 'finished') return;
-    const n = state.round.placed.size;
-    hud.showPanel('finished', { 'finished-text': `${n} decoration${n === 1 ? '' : 's'} on the tree. The whole town loves it!` });
-  }, 2200);
+  audio.rise(CONFIG.finale.flySeconds);
+  placeStar();
+  // Start low and close at the foot of the tree, rise up its full height
+  // while pulling back, and only then light the star.
+  const theta = orbit.now.theta;
+  const { from, to } = CONFIG.finale;
+  orbit.autoSpin = 0;
+  orbit.fly(
+    { theta, phi: from.phi, distance: from.distance, targetY: from.targetY },
+    { theta: theta + to.turn, phi: to.phi, distance: to.distance, targetY: tree.topY * to.targetShare },
+    CONFIG.finale.flySeconds,
+    () => lightStar(color),
+  );
 }
 
 function starGeometry() {
@@ -463,10 +551,24 @@ function starGeometry() {
   });
 }
 
-/** The finale: the star drops onto the top, spinning, with a glow and fireworks. */
-function spawnStar(color) {
+/** The star sits on the top, dull and unlit, while the camera rises. */
+function placeStar() {
   const group = new THREE.Group();
-  const star = new THREE.Mesh(starGeometry(), new THREE.MeshPhongMaterial({ color, emissive: color, emissiveIntensity: 0.6, shininess: 100 }));
+  const star = new THREE.Mesh(starGeometry(), new THREE.MeshPhongMaterial({ color: 0x9a9284, shininess: 60 }));
+  star.castShadow = true;
+  group.add(star);
+  group.position.set(0, tree.topY + 0.75, 0);
+  scene.add(group);
+  state.star = { group, star };
+}
+
+/** The star lights up in its colour, with a glow, sparkles and fireworks. */
+function lightStar(color) {
+  if (!state.star || state.mode !== 'finale') return;
+  state.mode = 'finished';
+  hud.setFinale(false);
+  audio.finish();
+  const { group, star } = state.star;
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({
     map: kit.get('tex:halo-big', () => {
       const c = document.createElement('canvas');
@@ -482,19 +584,18 @@ function spawnStar(color) {
     }),
     color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
   }));
-  const light = new THREE.PointLight(color, 0, 18, 1.5);
-  group.add(star, glow, light);
-  const topY = tree.topY + 0.75;
-  group.position.set(0, topY + 6, 0);
-  scene.add(group);
-  state.star = { group, star, glow };
-  const fx = new Tween(1.4, (k) => {
-    const e = 1 - (1 - k) ** 3;
-    group.position.y = topY + 6 * (1 - e);
-    star.rotation.y = (1 - e) * Math.PI * 4;
-    star.scale.setScalar(Math.max(0.01, e * (1 + Math.sin(k * Math.PI) * 0.4)));
-    glow.scale.setScalar(4 * e);
-    light.intensity = 40 * e;
+  const light = new THREE.PointLight(color, 0, 20, 1.5);
+  group.add(glow, light);
+  const dull = new THREE.Color(0x9a9284);
+  const lit = new THREE.Color(color);
+  state.effects.push(new Tween(0.7, (k) => {
+    // A quick flicker, then full glow: like a bulb catching.
+    const on = k < 0.35 ? (Math.sin(k * 60) > 0 ? k * 2 : 0.1) : Math.min(1, (k - 0.2) * 1.4);
+    star.material.color.copy(dull).lerp(lit, on);
+    star.material.emissive.copy(lit).multiplyScalar(0.7 * on);
+    star.scale.setScalar(1 + Math.sin(k * Math.PI) * 0.35);
+    glow.scale.setScalar(5 * on);
+    light.intensity = 45 * on;
   }, () => {
     const top = group.position.clone();
     state.effects.push(new Burst(scene, top, { color, count: 160, speed: 6, size: 0.35, life: 1.6, gravity: 1 }));
@@ -508,8 +609,13 @@ function spawnStar(color) {
       }, 300 + i * 450);
     }
     orbit.autoSpin = 0.18;
-  });
-  state.effects.push(fx);
+    refreshHud();
+    setTimeout(() => {
+      if (state.mode !== 'finished') return;
+      const n = state.round.placed.size;
+      hud.showPanel('finished', { 'finished-text': `${n} decoration${n === 1 ? '' : 's'} on the tree. The whole town loves it!` });
+    }, 1800);
+  }));
 }
 
 // ---------- input ----------
@@ -567,6 +673,31 @@ const hud = new TreeHud({
     audio.resume();
     newRound();
   },
+  chooseTree(id) {
+    audio.resume();
+    audio.select();
+    setTreeType(id);
+    pile.reset(layoutPresents(CONFIG.presents, presentRing()));
+    saveProgress();
+  },
+  changeTree() {
+    // Back to the title panel to pick another tree before the next round.
+    for (const fx of state.effects) fx.cancel?.();
+    state.effects = [];
+    decorationsRoot.clear();
+    if (state.star) scene.remove(state.star.group);
+    state.star = null;
+    state.mode = 'start';
+    orbit.autoSpin = 0;
+    orbit.target.y = CONFIG.camera.target[1];
+    orbit.goal.distance = CONFIG.camera.distance;
+    state.round = new TreeRound(CONFIG, decorationCatalog());
+    pile.reset(layoutPresents(CONFIG.presents, presentRing()));
+    hud.setPlaying(false);
+    hud.showPanel('start');
+    refreshHud();
+  },
+  skipIntro: () => state.intro?.skip(),
   mute() {
     state.muted = !state.muted;
     audio.setMuted(state.muted);
@@ -653,6 +784,8 @@ function frame(now) {
   if (state.mode === 'start') orbit.goal.theta += dt * 0.08; // slow showcase behind the title
   orbit.update(dt);
   town.update(dt);
+  strollers.update(dt);
+  state.intro?.update(dt);
   pile.update(dt, state.time);
   // Effects may start new effects as they finish, so swap the list first.
   const running = state.effects;
@@ -674,13 +807,16 @@ function frame(now) {
 
 resize();
 await loadProgress();
+setTreeType(state.treeType);
+hud.buildTreePicker(CONFIG.treeTypes.map((t) => ({ id: t.id, name: t.name, thumb: thumbs.get(`tree:${t.id}`, () => new ChristmasTree(t).group) })));
+hud.setTreeChoice(state.treeType);
 // A dressed-up scene behind the title panel; the round starts with Start.
 state.round = new TreeRound(CONFIG, decorationCatalog());
-pile.reset(layoutPresents(CONFIG.presents, CONFIG.presentRing));
+pile.reset(layoutPresents(CONFIG.presents, presentRing()));
 hud.setPlaying(false);
 refreshHud();
 hud.showPanel('start');
 requestAnimationFrame(frame);
 
 // Handy for automated checks and debugging from the console.
-window.__tree = { state, orbit, pile, tree, camera, toScreen, newRound, finish, openPresent, decorations: decorationsRoot, placedAt, surfaceAt };
+window.__tree = { state, orbit, pile, get tree() { return tree; }, camera, toScreen, newRound, finish, openPresent, decorations: decorationsRoot, placedAt, surfaceAt };

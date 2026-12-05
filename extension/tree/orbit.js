@@ -22,17 +22,20 @@ export class OrbitCamera {
 
   /** Drag by pixels. */
   rotate(dxPx, dyPx) {
+    if (this.flight) return;
     this.goal.theta -= dxPx * this.cfg.orbitSpeed;
     this.goal.phi = THREE.MathUtils.clamp(this.goal.phi - dyPx * this.cfg.orbitSpeed, this.cfg.minPolar, this.cfg.maxPolar);
   }
 
   /** Turn by a fixed step (buttons, keys). */
   step(direction) {
+    if (this.flight) return;
     this.goal.theta += direction * this.cfg.buttonStep;
   }
 
   /** factor > 1 moves away, < 1 moves closer. */
   zoom(factor) {
+    if (this.flight) return;
     this.goal.distance = THREE.MathUtils.clamp(this.goal.distance * factor, this.cfg.minDistance, this.cfg.maxDistance);
   }
 
@@ -41,11 +44,36 @@ export class OrbitCamera {
     this.aspectBoost = aspect < 1 ? Math.min(1.6, 1 / aspect ** 0.7) : 1;
   }
 
+  /**
+   * Scripted camera move (the finale): eases from `from` to `to`, each
+   * `{ theta, phi, distance, targetY }`, then hands control back with the
+   * goal left at `to`. User input is ignored meanwhile (see `flying`).
+   */
+  fly(from, to, seconds, onDone) {
+    this.flight = { from, to, seconds, t: 0, onDone };
+  }
+
+  get flying() {
+    return !!this.flight;
+  }
+
   shake(seconds = 0.4) {
     this.shakeLeft = seconds;
   }
 
   update(dt) {
+    if (this.flight) {
+      const f = this.flight;
+      f.t += dt;
+      const p = Math.min(1, f.t / f.seconds);
+      const e = p < 0.5 ? 4 * p ** 3 : 1 - (-2 * p + 2) ** 3 / 2; // ease in-out
+      for (const key of ['theta', 'phi', 'distance']) this.now[key] = this.goal[key] = THREE.MathUtils.lerp(f.from[key], f.to[key], e);
+      this.target.y = THREE.MathUtils.lerp(f.from.targetY, f.to.targetY, e);
+      if (p >= 1) {
+        this.flight = null;
+        f.onDone?.();
+      }
+    }
     this.goal.theta += this.autoSpin * dt;
     const k = 1 - Math.exp(-dt * 10);
     for (const key of ['theta', 'phi', 'distance']) this.now[key] += (this.goal[key] - this.now[key]) * k;
