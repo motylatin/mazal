@@ -64,6 +64,15 @@ Playwright's bundled Chromium can load the extension with
 `--use-fake-device-for-media-stream --use-file-for-fake-video-capture=<file.y4m>`
 (an absolute path). Real-webcam feel cannot be tested this way; say so when reporting.
 
+## CI and merge rules
+
+- `.github/workflows/test.yml` runs `npm test` on every pull request. Its `test` job is a
+  required status check on `master`, so a failing PR cannot merge.
+- `master` only changes through pull requests (no direct or force pushes), and a PR needs the
+  owner's approval (`.github/CODEOWNERS`). Claude works through the owner's GitHub account, so
+  the owner cannot approve those PRs on GitHub; they merge them with the review bypass instead.
+  Never use that bypass yourself: merge only when the owner asks.
+
 ## Workflow with the owner
 
 - The owner tests by loading a zip of `extension/` (with `vendor/` included) unpacked in
