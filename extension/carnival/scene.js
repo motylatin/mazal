@@ -7,6 +7,8 @@ import { stripes, wood } from './textures.js';
  * GUESS, tuned by eye.
  */
 const BULB_GLOW = 1.9;
+/** The warm lamp hanging just in front of the booth; booths can scale it with `warmLight` in levels.js. */
+const WARM_LIGHT = 8;
 
 /**
  * The fairground around the booth: dusk sky, grass, background tents, a
@@ -150,7 +152,7 @@ export function buildFairground(scene) {
   sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -1, near: 1, far: 20 });
   scene.add(sun);
-  const warm = new THREE.PointLight(0xffb36b, 8, 9);
+  const warm = new THREE.PointLight(0xffb36b, WARM_LIGHT, 9);
   warm.position.set(0, 3.6, 1.8);
   scene.add(warm);
 
@@ -251,6 +253,7 @@ export function buildFairground(scene) {
 
   /** Recolours the booth and paints its name on the sign. */
   function setTheme(info) {
+    warm.intensity = WARM_LIGHT * (info.warmLight ?? 1);
     backWall.material.color.set(info.wall);
     sideMat.color.set(info.wall);
     const tex = stripes(info.awning[0], info.awning[1], 14);

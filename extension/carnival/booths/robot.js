@@ -5,6 +5,8 @@ import { Booth, Target, ease, mat } from './base.js';
 
 /** Eyes and antenna bulb brighter than white so the bloom picks them out (shared/glow.js). GUESS. */
 const EYE_GLOW = 1.7;
+/** Glow of the button to hit next: enough to stand out, low enough that its number stays readable. */
+const LIT_BUTTON_GLOW = 0.3;
 
 const BUTTONS = 5;
 const ROUNDS = 3;
@@ -31,7 +33,8 @@ export class Robot extends Booth {
   }
 
   build() {
-    const tin = mat(0xd5e2f0, { metalness: 0.5, roughness: 0.35 });
+    // Brushed rather than polished: a mirror-like chest threw the lamp's glare straight at the player.
+    const tin = mat(0xc4d0de, { metalness: 0.3, roughness: 0.6 });
     const dark = mat(0x4a5670, { metalness: 0.6, roughness: 0.4 });
     const bot = new THREE.Group();
     bot.position.set(0, 0, -0.05);
@@ -138,7 +141,7 @@ export class Robot extends Booth {
     const lit = !b.done && b.number === this.next;
     b.cap.material[1].map = numberDisk(b.number, b.done ? '#7f8c9a' : color, lit);
     b.cap.material[1].emissive?.set(lit ? 0xffee88 : 0x000000);
-    b.cap.material[1].emissiveIntensity = lit ? 0.5 : 0;
+    b.cap.material[1].emissiveIntensity = lit ? LIT_BUTTON_GLOW : 0;
     b.cap.material[1].needsUpdate = true;
     b.cap.material[0].color.set(b.done ? '#7f8c9a' : color);
   }
