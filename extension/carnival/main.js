@@ -1,4 +1,7 @@
 import * as THREE from '../vendor/three/three.module.js';
+import { Glow } from '../shared/glow.js';
+import { Juice } from '../shared/juice.js';
+import * as TWEEN from '../vendor/tween/tween.esm.js';
 import { CarnivalAudio } from './audio.js';
 import { BalloonWall } from './booths/balloons.js';
 import { CanTower } from './booths/cans.js';
@@ -39,6 +42,8 @@ const AIM_ASSIST_PX = 70; // GUESS: snap distance to the nearest target, for sma
 const LEFTOVER_BALL_BONUS = 10;
 
 const $ = (id) => document.getElementById(id);
+/** Bloom on the light bulbs, robot eyes and sparkles (see shared/glow.js). GUESS values, tuned by eye. */
+const GLOW = { strength: 0.4, radius: 0.4, threshold: 1 };
 
 // ---------- three.js ----------
 
@@ -54,12 +59,15 @@ const CAMERA_Z = 10;
 camera.position.set(0, 2.5, CAMERA_Z);
 camera.lookAt(0, 2.0, 0);
 const fair = buildFairground(scene);
+const glow = new Glow(renderer, scene, camera, GLOW);
+const juice = new Juice(TWEEN);
 const view = { w: 1, h: 1 };
 
 function resize() {
   view.w = window.innerWidth;
   view.h = window.innerHeight;
   renderer.setSize(view.w, view.h, false);
+  glow.setSize(view.w, view.h);
   camera.aspect = view.w / view.h;
   // Narrow windows: pull the camera back so the whole booth stays in view.
   camera.position.z = camera.aspect < 1.5 ? CAMERA_Z * Math.min(1.7, 1.5 / camera.aspect) : CAMERA_Z;
@@ -327,6 +335,8 @@ function onImpact(ball, target) {
   ball.impact = target.center().clone();
   const shot = { power: ball.power, dir: ball.v.clone().normalize(), point: ball.impact };
   const results = [state.booth.hit(target, shot)];
+  // A small camera bump makes the hit feel solid; harder throws bump more.
+  juice.kick(camera.position, 'y', -0.04 - 0.06 * ball.power, 380);
   if (ball.rainbow) {
     effects.push(new Burst(scene, ball.impact, { color: 0xffffff, count: 80, speed: 3, life: 0.8, gravity: 0 }));
     for (const c of [0xff4b5c, 0xffe066, 0x4fd67a, 0x3aa0ff, 0x9b6bff]) {
@@ -438,6 +448,7 @@ function updateHud() {
   if (!state.keeper) return;
   const info = boothInfo();
   const score = state.keeper.score;
+  if ($('hud-score').textContent !== String(score) && score > 0) juice.punch($('hud-score'));
   $('hud-score').textContent = score;
   $('hud-fill').style.width = `${Math.min(100, (score / info.stars[2]) * 100)}%`;
   document.querySelectorAll('.meter .tick').forEach((t, i) => {
@@ -600,7 +611,8 @@ function frame(now) {
   }
   effects = effects.filter((e) => e.update(state.mode === 'playing' ? dt : realDt));
   renderReticle(now);
-  renderer.render(scene, camera);
+  juice.update();
+  glow.render(realDt);
   requestAnimationFrame(frame);
 }
 

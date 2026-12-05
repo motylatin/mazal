@@ -1,4 +1,7 @@
 import * as THREE from '../vendor/three/three.module.js';
+import { Glow } from '../shared/glow.js';
+import { Juice } from '../shared/juice.js';
+import * as TWEEN from '../vendor/tween/tween.esm.js';
 import { TreeAudio } from './audio.js';
 import { CONFIG } from './config.js';
 import { DECORATIONS, decorationById, decorationCatalog } from './decorations.js';
@@ -54,6 +57,8 @@ const pile = new PresentPile(scene, CONFIG.presents);
 const kit = new ResourceKit();
 const thumbs = new Thumbnailer();
 const audio = new TreeAudio();
+const glow = new Glow(renderer, scene, camera, CONFIG.glow);
+const juice = new Juice(TWEEN);
 const raycaster = new THREE.Raycaster();
 raycaster.camera = camera; // sprites (light halos) need it to be pickable
 const view = { w: 1, h: 1 };
@@ -62,6 +67,7 @@ function resize() {
   view.w = window.innerWidth;
   view.h = window.innerHeight;
   renderer.setSize(view.w, view.h, false);
+  glow.setSize(view.w, view.h);
   camera.aspect = view.w / view.h;
   camera.updateProjectionMatrix();
   orbit.fitAspect(camera.aspect);
@@ -389,6 +395,7 @@ function revealBomb(from, lost) {
     scene.remove(bomb);
     audio.boom();
     orbit.shake(0.45);
+    juice.punch(document.getElementById('hearts'), { scale: 1.5, ms: 600 });
     state.effects.push(new CartoonBoom(scene, bomb.position.clone()));
     const q = toScreen(bomb.position);
     hud.float('BOOM!', q.x, q.y, 'boom');
@@ -428,7 +435,7 @@ function placeNew(kind, surf) {
 }
 
 function popIn(obj) {
-  state.effects.push(new Tween(0.3, (k) => obj.scale.setScalar(1 + Math.sin(k * Math.PI) * 0.35)));
+  juice.boing(obj);
   state.effects.push(new Burst(scene, obj.position.clone(), { color: 0xfff3b0, count: 18, speed: 1.6, size: 0.15, life: 0.5, gravity: 0 }));
 }
 
@@ -592,7 +599,7 @@ function lightStar(color) {
     // A quick flicker, then full glow: like a bulb catching.
     const on = k < 0.35 ? (Math.sin(k * 60) > 0 ? k * 2 : 0.1) : Math.min(1, (k - 0.2) * 1.4);
     star.material.color.copy(dull).lerp(lit, on);
-    star.material.emissive.copy(lit).multiplyScalar(0.7 * on);
+    star.material.emissive.copy(lit).multiplyScalar(CONFIG.glow.starEmissive * on);
     star.scale.setScalar(1 + Math.sin(k * Math.PI) * 0.35);
     glow.scale.setScalar(5 * on);
     light.intensity = 45 * on;
@@ -801,7 +808,8 @@ function frame(now) {
     group.lookAt(camera.position.x, group.position.y, camera.position.z);
     star.rotation.z = Math.sin(state.time * 1.5) * 0.08;
   }
-  renderer.render(scene, camera);
+  juice.update();
+  glow.render(dt);
   requestAnimationFrame(frame);
 }
 

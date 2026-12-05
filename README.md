@@ -67,7 +67,7 @@ Requires Node.js 18+ to fetch the tracking models once.
 
 ```sh
 npm install
-npm run setup     # copies the MediaPipe runtime, models and three.js into extension/vendor/
+npm run setup     # copies the MediaPipe runtime, models, three.js, tween.js and ZzFX into extension/vendor/
 ```
 
 1. Open `chrome://extensions` (or `edge://extensions`) and turn on **Developer mode**.
@@ -94,8 +94,14 @@ difference straight away:
 - A **live panel** stays in view on the left: the camera picture with your pointing area and
   hand, whether your hand is tracked, and pinch and slice meters. Drag a pinned area to move it.
 - The **top bar** starts or stops the camera and shows the last recognised gesture.
-- **1. Your gestures**: on / off and action for each gesture, with a tick once you have tried it.
-- **2. Pointing and clicking**: area size and pin, with click targets and links to try.
+- **1. Your gestures**: on / off and action for each gesture, with a tick once you have tried it,
+  and **Smart pose recognition** (MediaPipe's trained pose model helps the hand-written rules;
+  the live panel shows what it sees).
+- **2. Pointing and clicking**: area size and pin (a pinned area works like a touchpad: the cursor
+  waits while your hand is outside it), the pointing map switch, and click targets and links to try.
+
+A small **pointing map** in the bottom-right corner of every other page shows the pointing area
+and your hand in it, without the camera picture (turn it off in section 2).
 - **3. Scrolling**: scroll speed and head-tilt options, with a box to scroll.
 - **4. Slice**: sensitivity and direction.
 - **5. Back up settings**, and some text for reading practice.
@@ -121,7 +127,9 @@ Open them from the popup (**Games**).
   camera rises up the tree before the star lights. Round defaults (presents, bomb share, hearts, star colours) live
   in `extension/tree/config.js`.
 
-All games also work with the mouse (and the tree also with touch).
+All games also work with the mouse (and the tree also with touch). They share a few helpers in
+`extension/shared/`: bloom glow that switches itself off on slow PCs (`glow.js`), springy
+tween.js animations (`juice.js`) and ZzFX procedural sound effects (`sfx.js`).
 
 ## How it works
 
@@ -131,9 +139,9 @@ camera + MediaPipe     --->   routes events,         --->  cursor overlay, click
 + GestureEngine               opens / closes tabs          scroll, link lookup
 ```
 
-- The **offscreen document** (`extension/offscreen/`) owns the camera, runs the MediaPipe hand
-  and face landmarkers (`extension/lib/tracker.js`) on each frame, and feeds the results to the
-  `GestureEngine`.
+- The **offscreen document** (`extension/offscreen/`) owns the camera, runs MediaPipe's gesture
+  recognizer (hand landmarks plus a pose label) and face landmarker (`extension/lib/tracker.js`)
+  on each frame, and feeds the results to the `GestureEngine`.
 - The **gesture logic** (`extension/lib/gestures/`) is plain JavaScript with no browser APIs:
   hand pose, pinch detector, pointing area, slice detector, head tilt. It is unit tested in Node.
 - The **service worker** (`extension/background.js`) runs tab actions and forwards everything

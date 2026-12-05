@@ -2,6 +2,15 @@ import * as THREE from '../vendor/three/three.module.js';
 import { stripes, wood } from './textures.js';
 
 /**
+ * Light bulbs are drawn brighter than white (colour scale > 1) so the bloom
+ * picks them out (shared/glow.js only glows channels above its threshold).
+ * GUESS, tuned by eye.
+ */
+const BULB_GLOW = 1.9;
+/** The warm lamp hanging just in front of the booth; booths can scale it with `warmLight` in levels.js. */
+const WARM_LIGHT = 8;
+
+/**
  * The fairground around the booth: dusk sky, grass, background tents, a
  * slowly turning big wheel, the booth frame (striped awning, posts, counter)
  * and twinkling string lights. Booth-specific targets are added by the booth
@@ -95,7 +104,11 @@ function stringLights(from, to, count, sag) {
     to,
   );
   const wire = new THREE.Mesh(new THREE.TubeGeometry(curve, 32, 0.008, 4), mat(0x222222));
-  const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.06, 10, 8), new THREE.MeshBasicMaterial(), count);
+  const bulbs = new THREE.InstancedMesh(
+    new THREE.SphereGeometry(0.06, 10, 8),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color().setScalar(BULB_GLOW) }),
+    count,
+  );
   const colors = [0xffe066, 0xff6f91, 0x7fd4ff, 0x9dff8a, 0xffb347];
   const m = new THREE.Matrix4();
   const base = [];
@@ -139,7 +152,7 @@ export function buildFairground(scene) {
   sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -1, near: 1, far: 20 });
   scene.add(sun);
-  const warm = new THREE.PointLight(0xffb36b, 8, 9);
+  const warm = new THREE.PointLight(0xffb36b, WARM_LIGHT, 9);
   warm.position.set(0, 3.6, 1.8);
   scene.add(warm);
 
@@ -240,6 +253,7 @@ export function buildFairground(scene) {
 
   /** Recolours the booth and paints its name on the sign. */
   function setTheme(info) {
+    warm.intensity = WARM_LIGHT * (info.warmLight ?? 1);
     backWall.material.color.set(info.wall);
     sideMat.color.set(info.wall);
     const tex = stripes(info.awning[0], info.awning[1], 14);

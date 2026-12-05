@@ -30,6 +30,13 @@ const glowTexture = (() => {
   return new THREE.CanvasTexture(canvas);
 })();
 
+/**
+ * The soft halo sprite behind each prism. Fainter since v15: the bloom glow
+ * (shared/glow.js) now does most of the glowing, and a strong halo on top of
+ * it made a flat blob instead of light around the gem's edges.
+ */
+const HALO_OPACITY = 0.4;
+
 export function makeHalo(color, scale) {
   const sprite = new THREE.Sprite(
     new THREE.SpriteMaterial({
@@ -38,7 +45,7 @@ export function makeHalo(color, scale) {
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       transparent: true,
-      opacity: 0.75,
+      opacity: HALO_OPACITY,
     }),
   );
   sprite.scale.setScalar(scale);

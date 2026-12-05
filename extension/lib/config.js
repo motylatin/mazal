@@ -20,6 +20,12 @@ export const CONFIG = Object.freeze({
     /** One-euro filter: lower minCutoff = smoother but laggier when still; higher beta = less lag when moving fast. */
     minCutoff: 1.2,
     beta: 4,
+    /**
+     * GUESS: a pinned area freezes the cursor once the hand is this far
+     * (frame fraction) outside it, and lets go again only when the hand is
+     * back inside, so a hand resting on the edge does not flicker.
+     */
+    pinnedExitMargin: 0.02,
   },
 
   pose: {
@@ -27,6 +33,11 @@ export const CONFIG = Object.freeze({
     stableFrames: 3,
     /** The same tap gesture cannot fire again within this many ms (double-fire guard). */
     triggerCooldownMs: 300,
+    /**
+     * GUESS: MediaPipe's pose classifier must be at least this sure before
+     * its label overrides the hand-written shape rules (hand-pose.js fuseShape).
+     */
+    modelMinScore: 0.6,
   },
 
   /**

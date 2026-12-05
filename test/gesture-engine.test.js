@@ -12,7 +12,7 @@ function run(engine, state, shape, ms, extra = {}) {
   const out = [];
   for (let end = state.t + ms; state.t < end; state.t += STEP) {
     const hand = shape ? fakeHand({ ...shape, ...extra }) : null;
-    for (const e of engine.update({ t: state.t, hand, pitch: state.pitch ?? null })) {
+    for (const e of engine.update({ t: state.t, hand, label: state.label ?? null, pitch: state.pitch ?? null })) {
       if (e.type !== 'cursor') out.push(e);
     }
   }
@@ -212,11 +212,15 @@ test('while paused, only the gesture assigned to pause works', () => {
   assert.deepEqual(run(engine, state, SHAPES.pinch, 300).map((e) => e.paused), [false]);
 });
 
-test('a pinned pointing area does not follow the hand', () => {
+test('a pinned pointing area does not follow the hand, and a hand outside it freezes the cursor', () => {
   const { engine, state } = setup({ zonePinned: true, zonePin: { x: 0.3, y: 0.3 }, zoneWidth: 0.4, zoneHeight: 0.3 });
+  run(engine, state, SHAPES.point, 300); // inside the area
+  const before = { ...engine.cursor };
   run(engine, state, SHAPES.point, 300, { dx: -0.5 }); // far to the user's right
-  assert.equal(engine.cursor.x, 1);
+  assert.deepEqual(engine.cursor, before);
   assert.deepEqual(engine.zone.rect(), { x: 0.3, y: 0.3, w: 0.4, h: 0.3 });
+  const ev = engine.update({ t: state.t, hand: fakeHand({ ...SHAPES.point, dx: -0.5 }), pitch: null })[0];
+  assert.equal(ev.zoneState, 'outside');
 });
 
 test('stricter slice sensitivity needs a longer swipe', () => {
@@ -253,4 +257,30 @@ test('the face model is skipped while a hand is in view', () => {
   assert.equal(engine.wantsFace(), true);
   run(engine, state, SHAPES.point, 100);
   assert.equal(engine.wantsFace(), false);
+});
+
+test('smart poses: a confident Open_Palm label pauses a palm the rules miss', () => {
+  // Four fingers up, thumb tucked: the rules see no shape, the classifier sees a palm.
+  const flat = { index: true, middle: true, ring: true, pinky: true };
+  const { engine, state } = setup();
+  state.label = { name: 'Open_Palm', score: 0.9 };
+  assert.deepEqual(run(engine, state, flat, CONFIG.palm.holdMs + 200), [{ type: 'paused', paused: true, via: 'palmHold' }]);
+});
+
+test('smart poses off, or a weak label: the rules decide alone', () => {
+  const flat = { index: true, middle: true, ring: true, pinky: true };
+  const off = setup({ smartPoses: false });
+  off.state.label = { name: 'Open_Palm', score: 0.9 };
+  assert.deepEqual(run(off.engine, off.state, flat, CONFIG.palm.holdMs + 200), []);
+
+  const weak = setup();
+  weak.state.label = { name: 'Open_Palm', score: CONFIG.pose.modelMinScore - 0.1 };
+  assert.deepEqual(run(weak.engine, weak.state, flat, CONFIG.palm.holdMs + 200), []);
+});
+
+test('cursor events carry the classifier label only while a hand is visible', () => {
+  const { engine } = setup();
+  const label = { name: 'Victory', score: 0.8 };
+  assert.deepEqual(engine.update({ t: 0, hand: fakeHand(SHAPES.two), label, pitch: null })[0].label, label);
+  assert.equal(engine.update({ t: 33, hand: null, label, pitch: null })[0].label, null);
 });

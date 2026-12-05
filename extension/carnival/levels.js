@@ -23,6 +23,9 @@ export const BOOTHS = [
   {
     id: 'robot', name: 'Grand Finale', emoji: '🤖', balls: 15, stars: [150, 220, 300],
     hint: 'Hit the robot\'s glowing buttons in order: 1, 2, 3…', wall: '#3d3d78', awning: ['#ff9f1c', '#9b6bff'],
+    // The robot's big flat tin chest faces the warm lamp head-on and glared
+    // white at full strength; the sun and hemisphere light still light it.
+    warmLight: 0.3,
   },
 ];
 

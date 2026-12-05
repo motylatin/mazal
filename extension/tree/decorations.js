@@ -1,6 +1,9 @@
 import * as THREE from '../vendor/three/three.module.js';
 import { canvasTexture, mergeGeometries, placed } from './geometry.js';
 
+/** Fairy-light bulbs brighter than white so the bloom picks them out (shared/glow.js). GUESS. */
+const BULB_GLOW = 2.4;
+
 /**
  * Decoration types. To add one, append an entry: `id`, a display `name`,
  * its `colors` and `build(kit, color)`, which returns an Object3D whose
@@ -129,7 +132,7 @@ export const DECORATIONS = [
       }), matte(kit, 0x1f3d1f));
       g.add(wire);
       const bulbGeo = kit.get('geo:bulb', () => placed(new THREE.SphereGeometry(0.075, 12, 8), { s: [1, 1.5, 1] }));
-      const bulbMat = kit.get(`mat:bulb:${color}`, () => new THREE.MeshBasicMaterial({ color }));
+      const bulbMat = kit.get(`mat:bulb:${color}`, () => new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(BULB_GLOW) }));
       const haloMat = kit.get(`mat:halo:${color}`, () => new THREE.SpriteMaterial({
         map: kit.get('tex:halo', () => canvasTexture(64, (c, s) => {
           const grd = c.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);

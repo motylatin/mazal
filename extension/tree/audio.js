@@ -1,3 +1,19 @@
+import { Sfx } from '../shared/sfx.js';
+
+/**
+ * ZzFX layers (see shared/sfx.js) that add texture to some synth sounds:
+ * volume, randomness, frequency, attack, sustain, release, shape, ...
+ * GUESS, not yet tried by ear on real speakers.
+ */
+const ZZ = {
+  /** Crunchy, bit-crushed noise tail for the bomb. */
+  crunch: [1.6, 0.1, 80, 0.005, 0.08, 0.5, 4, 1, -2, , , , , 1, , 0.4, 0.05, 0.6],
+  /** Soft wobbling spring, in time with a decoration's bounce. */
+  spring: [0.6, 0.05, 180, 0.01, 0.04, 0.35, 0, 1, 8, -0.4, , , , , 14],
+};
+/** ZzFX sounds peak at full scale; this sits them level with the synth. */
+const ZZ_LEVEL = 0.3;
+
 /**
  * Synthesised sound effects (WebAudio), so the game ships no audio files.
  * Browsers only allow audio after a user gesture: call `resume()` from a
@@ -7,6 +23,7 @@ export class TreeAudio {
   constructor() {
     this.ctx = null;
     this.muted = false;
+    this.zz = new Sfx(ZZ, () => ({ ctx: this.ensure(), out: this.master }), ZZ_LEVEL);
   }
 
   ensure() {
@@ -99,6 +116,7 @@ export class TreeAudio {
     this.tone(120, { dur: 0.5, vol: 0.5, slideTo: 40 });
     this.hiss({ dur: 0.6, vol: 0.5, freq: 900, q: 0.4, slideTo: 200, type: 'lowpass' });
     this.tone(1400, { at: 0.15, dur: 0.55, vol: 0.06, slideTo: 300 });
+    this.zz.play('crunch');
   }
 
   /** A present set down in the snow. */
@@ -125,6 +143,7 @@ export class TreeAudio {
   place() {
     this.chime(1568, 0, 0.1);
     this.tone(220, { dur: 0.08, vol: 0.12, type: 'triangle' });
+    this.zz.play('spring', { volume: 0.7 });
   }
 
   /** Taken back off the tree. */

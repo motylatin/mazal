@@ -1,5 +1,5 @@
 import { OneEuroFilter } from '../one-euro-filter.js';
-import { classifyShape, isOpenHand, measureHand, Pose } from './hand-pose.js';
+import { classifyShape, fuseShape, isOpenHand, measureHand, Pose } from './hand-pose.js';
 import { PinchDetector } from './pinch-detector.js';
 import { HeadTiltScroller } from './head-tilt.js';
 import { PointerZone } from './pointer-zone.js';
@@ -14,8 +14,11 @@ import { normalizeSettings } from '../settings.js';
  * @typedef {{type:'cursor', x:number, y:number, visible:boolean, mode:string,
  *   progress:number, paused:boolean, scrollDir:-1|0|1,
  *   zone:{x:number,y:number,w:number,h:number}|null, hand:{x:number,y:number}|null,
- *   sliceProgress:number, sliceHint:string|null, pinch:number}} CursorEvent
+ *   sliceProgress:number, sliceHint:string|null, pinch:number,
+ *   label:{name:string, score:number}|null, zoneState:'inside'|'edge'|'outside'|null}} CursorEvent
  *   (`pinch` is 0..1: how close the fingers are to a click.)
+ *   (`label` is what MediaPipe's pose classifier sees, for the practice page.)
+ *   (`zoneState` is where the hand is relative to the pointing area, see PointerZone.handState.)
  *   (`zone` and `hand` are camera-frame fractions, mirrored, for drawing a preview.)
  * @typedef {{type:string, x:number, y:number, via:string}} ActionEvent
  *   A gesture's assigned action (click, openInNewTab, closeTab, goBack, ...);
@@ -30,6 +33,7 @@ import { normalizeSettings } from '../settings.js';
  * @property {number} t timestamp in ms
  * @property {Array<{x:number,y:number,z?:number}>|null} hand 21 landmarks, or null
  * @property {Array<{x:number,y:number,z:number}>|null} [world] the same in metres (MediaPipe world landmarks)
+ * @property {{name:string, score:number}|null} [label] MediaPipe Gesture Recognizer's top label for the hand
  * @property {number|null} pitch head pitch in degrees, or null
  */
 
@@ -58,10 +62,11 @@ export class GestureEngine {
     this.head = new HeadTiltScroller(config.head);
     this.settings = normalizeSettings(settings);
     this.slice = new SliceDetector(this.sliceConfig());
-    this.zone = new PointerZone(this.settings.zoneWidth, this.settings.zoneHeight);
+    this.zone = new PointerZone(this.settings.zoneWidth, this.settings.zoneHeight, { exitMargin: config.pointer.pinnedExitMargin });
     this.applyPin();
     this.applyHeadAuto();
     this.hand = null;           // smoothed hand position, camera space
+    this.label = null;          // classifier label for this frame
     this.sliceState = { fired: false, progress: 0, hint: null };
     this.pinch = new PinchDetector(config.pinch);
     this.pinchState = { active: null, started: null, closeness: 0 };
@@ -159,7 +164,8 @@ export class GestureEngine {
    * @param {Frame} frame
    * @returns {GestureEvent[]}
    */
-  update({ t, hand, world = null, pitch }) {
+  update({ t, hand, world = null, label = null, pitch }) {
+    this.label = hand ? label : null;
     const dt = this.lastT === null ? 0 : Math.min(t - this.lastT, 100) / 1000;
     this.lastT = t;
     const events = [];
@@ -184,7 +190,7 @@ export class GestureEngine {
     if (this.pose !== prevPose) this.onPoseChange(prevPose, t, events, cam);
 
     this.scrollDir = 0;
-    if (!this.paused && this.hand && !this.lockedAt) this.cursor = this.zone.map(this.hand);
+    if (!this.paused && this.hand && !this.lockedAt) this.cursor = this.zone.map(this.hand) ?? this.cursor;
     this.rememberCursor(t);
     if (!this.paused && this.settings.gestures.twoFingerScroll.enabled) this.handScroll(cam, dt, events);
     if (this.isActive('slice')) {
@@ -228,13 +234,13 @@ export class GestureEngine {
     this.pinchState = this.pinch.update(measured);
     const pinchPose = { index: Pose.PINCH, middle: Pose.PINCH_MIDDLE }[this.pinchState.active];
     if (pinchPose || PINCHES.has(this.pose)) {
-      this.pose = pinchPose ?? classifyShape(measured);
+      this.pose = pinchPose ?? this.shapeOf(measured);
       if (this.pose !== pinchPose) this.poseStart = t;
       this.candidate = null;
       this.candidateFrames = 0;
       return;
     }
-    const next = classifyShape(measured);
+    const next = this.shapeOf(measured);
     if (next === this.pose) {
       this.candidate = null;
       this.candidateFrames = 0;
@@ -258,6 +264,12 @@ export class GestureEngine {
       this.candidate = null;
       this.candidateFrames = 0;
     }
+  }
+
+  /** The hand's shape: rules alone, or fused with the classifier when smart poses are on. */
+  shapeOf(measured) {
+    const shape = classifyShape(measured);
+    return this.settings.smartPoses ? fuseShape(shape, this.label, this.cfg.pose.modelMinScore) : shape;
   }
 
   /**
@@ -361,6 +373,8 @@ export class GestureEngine {
       sliceProgress: this.sliceState.progress,
       sliceHint: this.sliceState.hint,
       pinch: this.pinchState.closeness,
+      label: this.label,
+      zoneState: this.hand ? this.zone.handState(this.hand) : null,
     };
   }
 }

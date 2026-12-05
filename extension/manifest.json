@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "CameraBrowser",
-  "version": "0.13.0",
+  "version": "0.15.1",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvn/z1+CHg2HFVp+k2fAkStbqeXqCXa4U6mxOfTaZHCJKYDUlJ1kETpPXt3Mi2nD23sRrazO2y76AVTDrGZQdgLARg9/HCoVj/Sb8EpmDKtAsd20wfhvs8K/EGv0m8lTGUMB1adscgMy3uHJP9dGL2wiMP75Hxcq19sUjrs7uGboPZ5Sl+hSL46SMmvx9hxebjaxkJx6DjdUuH7KxPpDIx/nYXB/0TilFJ2g6BCyKx1pEdvPfmMxR2cI9USGv84Q6OFaIaTW/XogydO/rQ3xxDw+9Xc4uq3bN6M62dPEJgdUYvJN11H02jHIiuqGyreewRMl4rAXWvJJrQ5lZGtLPgwIDAQAB",
   "description": "Browse with your webcam: hand and head gestures to scroll, click, open and close tabs. Runs fully on your computer.",
   "minimum_chrome_version": "116",

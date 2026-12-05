@@ -1,3 +1,19 @@
+import { Sfx } from '../shared/sfx.js';
+
+/**
+ * ZzFX layers (see shared/sfx.js) that add bite to some synth sounds:
+ * volume, randomness, frequency, attack, sustain, release, shape, ...
+ * GUESS, not yet tried by ear on real speakers.
+ */
+const ZZ = {
+  /** Short noise crackle: the rubber snapping when a balloon pops. */
+  pop: [0.9, 0.1, 300, , 0.01, 0.08, 4, 0, , , , , , 1.2, , 0.3],
+  /** Low drum thump under hits on wood. */
+  thump: [1, 0.1, 129, 0.01, , 0.15, , , , , , , , 5],
+};
+/** ZzFX sounds peak at full scale; this sits them level with the synth. */
+const ZZ_LEVEL = 0.3;
+
 /**
  * Every sound in Carnival Pop! is synthesised with WebAudio, so the game ships
  * no audio files. The browser only allows audio after a user gesture, so call
@@ -5,6 +21,7 @@
  */
 export class CarnivalAudio {
   constructor() {
+    this.zz = new Sfx(ZZ, () => ({ ctx: this.ensure(), out: this.sfx }), ZZ_LEVEL);
     this.ctx = null;
     this.muted = false;
     this.musicOn = false;
@@ -98,11 +115,13 @@ export class CarnivalAudio {
   knock() {
     this.tone(320, { type: 'sine', dur: 0.12, vol: 0.4, slideTo: 180 });
     this.hiss({ dur: 0.05, vol: 0.25, freq: 900, q: 3 });
+    this.zz.play('thump', { volume: 0.8 });
   }
 
   pop() {
     this.hiss({ dur: 0.12, vol: 0.6, freq: 2500, q: 0.7, type: 'highpass' });
     this.tone(900, { type: 'sine', dur: 0.08, vol: 0.25, slideTo: 300 });
+    this.zz.play('pop');
   }
 
   squeak() {

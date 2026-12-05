@@ -1,8 +1,13 @@
 import * as THREE from '../vendor/three/three.module.js';
+import { Glow } from '../shared/glow.js';
+import { Juice } from '../shared/juice.js';
+import * as TWEEN from '../vendor/tween/tween.esm.js';
+import { Sfx } from '../shared/sfx.js';
 import { Blade } from './blade.js';
 import { FallingHalves, SparkBurst } from './effects.js';
 import { makeMine, makePrism, shatterPrism } from './entities.js';
 import { LEVELS, LIVES, POINTS, levelParams } from './levels.js';
+import { SOUNDS } from './sounds.js';
 
 /**
  * Prism Slash: an original slicing game for practising fast, accurate hand
@@ -25,6 +30,8 @@ const $ = (id) => document.getElementById(id);
 const rand = (a, b) => a + Math.random() * (b - a);
 const randInt = (a, b) => Math.floor(rand(a, b + 1));
 const GRAVITY = 9;
+/** Bloom on the glowing prisms and sparks (see shared/glow.js). GUESS values, tuned by eye. */
+const GLOW = { strength: 0.55, radius: 0.2, threshold: 1.3 };
 
 // ---------- three.js scene ----------
 
@@ -39,6 +46,9 @@ scene.add(new THREE.HemisphereLight(0xbfd8ff, 0x201030, 1.4));
 const sun = new THREE.DirectionalLight(0xffffff, 2.2);
 sun.position.set(3, 6, 8);
 scene.add(sun);
+const glow = new Glow(renderer, scene, camera, GLOW);
+const juice = new Juice(TWEEN);
+const sfx = new Sfx(SOUNDS);
 
 /** Far-away specks for depth. */
 function starfield() {
@@ -59,6 +69,7 @@ function resize() {
   view.w = window.innerWidth;
   view.h = window.innerHeight;
   renderer.setSize(view.w, view.h, false);
+  glow.setSize(view.w, view.h);
   camera.aspect = view.w / view.h;
   camera.updateProjectionMatrix();
   view.halfH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.position.z;
@@ -182,7 +193,12 @@ function slicePrism(entry, seg, now) {
   state.score += points;
   state.sliced += 1;
   floatText(`+${points}`, seg.bx, seg.by, gold ? 'gold' : '');
+  // Each extra prism in one swipe sounds a little higher.
+  sfx.play('slice', { pitch: 1 + 0.12 * (swipe.hits - 1) });
+  if (gold) sfx.play('gold');
+  if (swipe.hits >= 2) sfx.play('combo', { volume: 0.7, pitch: 1 + 0.1 * (swipe.hits - 2) });
   updateHud();
+  juice.punch($('hud-score'), { scale: gold ? 1.6 : 1.3 });
   if (state.sliced >= LEVELS[state.level].goal) levelComplete();
 }
 
@@ -190,6 +206,8 @@ function hitMine(entry) {
   effects.push(new SparkBurst(scene, entry.obj.position, 0xff3048, 90, 10));
   removeFlying(entry);
   shake();
+  sfx.play('mine');
+  juice.kick(camera.position, 'y', 0.5);
   const p = toScreen(entry.obj.position);
   floatText('Mine!', p.x, p.y, 'bad');
   loseLife();
@@ -201,6 +219,7 @@ function loseLife() {
   void document.body.offsetWidth;
   document.body.classList.add('hurt');
   updateHud();
+  juice.punch($('hud-lives'), { scale: 1.6, ms: 600 });
   if (state.lives <= 0) gameOver();
 }
 
@@ -242,6 +261,7 @@ function levelComplete() {
   const last = state.level === LEVELS.length - 1;
   state.unlocked = Math.max(state.unlocked, Math.min(LEVELS.length, state.level + 2));
   saveProgress();
+  sfx.play('level');
   if (last) {
     state.mode = 'won';
     showPanel('won');
@@ -259,6 +279,7 @@ function levelComplete() {
 function gameOver() {
   clearField();
   state.mode = 'gameOver';
+  sfx.play('gameOver');
   $('over-score').textContent = state.score;
   showPanel('over');
   addMenuGem('RETRY');
@@ -295,6 +316,7 @@ function addMenuGem(label) {
   menuGem.scale.setScalar(1.8);
   menuGem.position.set(0, -view.halfH * 0.55, 0);
   scene.add(menuGem);
+  juice.boing(menuGem, { from: 0.3, ms: 900 });
   $('gem-label').textContent = `Slice to ${label.toLowerCase()}`;
   $('gem-label').hidden = false;
 }
@@ -316,6 +338,7 @@ function startFromMenuGem(seg) {
   effects.push(new FallingHalves(scene, shatterPrism(menuGem, across), across, new THREE.Vector3()));
   effects.push(new SparkBurst(scene, menuGem.position, menuGem.userData.color, 70, 8));
   removeMenuGem();
+  sfx.play('slice', { pitch: 0.8 });
   setTimeout(primaryAction, 350);
 }
 
@@ -346,7 +369,9 @@ function renderLevelButtons() {
 
 async function loadProgress() {
   try {
-    const { gameProgress } = await chrome.storage.local.get('gameProgress');
+    const { gameProgress, prismSound = true } = await chrome.storage.local.get(['gameProgress', 'prismSound']);
+    $('sound').checked = prismSound;
+    sfx.setMuted(!prismSound);
     state.unlocked = Math.max(1, Math.min(LEVELS.length, gameProgress?.unlocked ?? 1));
   } catch {
     state.unlocked = 1;
@@ -384,6 +409,7 @@ function frame() {
         removeFlying(entry);
         if (entry.obj.userData.kind !== 'mine' && state.mode === 'playing') {
           floatText('Missed', toScreen(entry.obj.position).x, view.h - 40, 'bad');
+          sfx.play('miss');
           loseLife();
         }
       }
@@ -400,7 +426,8 @@ function frame() {
   if (!state.paused) effects = effects.filter((e) => e.update(dt));
   stars.rotation.z += dt * 0.01;
 
-  renderer.render(scene, camera);
+  juice.update();
+  glow.render(dt);
   drawTrail(now);
   requestAnimationFrame(frame);
 }
@@ -420,6 +447,10 @@ window.addEventListener('pointermove', (e) => bladeInput(e.clientX, e.clientY));
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') toMenu();
   if (e.key === 'Enter' && state.mode !== 'playing') primaryAction();
+});
+$('sound').addEventListener('change', () => {
+  sfx.setMuted(!$('sound').checked);
+  chrome.storage.local.set({ prismSound: $('sound').checked }).catch(() => {});
 });
 $('btn-next').addEventListener('click', primaryAction);
 $('btn-retry').addEventListener('click', primaryAction);

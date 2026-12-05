@@ -2,6 +2,13 @@ import * as THREE from '../vendor/three/three.module.js';
 import { canvasTexture, mergeGeometries, placed } from './geometry.js';
 
 /**
+ * Lights are drawn brighter than white (colour scale > 1) so the bloom picks
+ * them out (shared/glow.js only glows channels above its threshold). Lit
+ * windows only just pass it, for a soft warm glow. GUESS, tuned by eye.
+ */
+const GLOW_SCALE = { bulbs: 2.4, windows: 1.35, lanterns: 1.6 };
+
+/**
  * The winter town square around the tree: evening sky, snowy plaza, a ring
  * of houses with lit windows, street lamps and falling snow. Repeated parts
  * (houses, windows, lamps, little firs) are instanced to keep draw calls low
@@ -171,7 +178,11 @@ function houses() {
     homes.push({ pos, q: q.clone(), w, h, d });
   }
   const winGeo = new THREE.PlaneGeometry(0.9, 1.1);
-  const windows = new THREE.InstancedMesh(winGeo, new THREE.MeshBasicMaterial(), windowSpots.length);
+  const windows = new THREE.InstancedMesh(
+    winGeo,
+    new THREE.MeshBasicMaterial({ color: new THREE.Color().setScalar(GLOW_SCALE.windows) }),
+    windowSpots.length,
+  );
   const local = new THREE.Vector3();
   windowSpots.forEach((s, i) => {
     local.set(s.lx, s.ly, s.z).applyQuaternion(s.q).add(s.pos);
@@ -226,7 +237,11 @@ function houseExtras(homes) {
       bulbs.push(v.set((t - 0.5) * w * 1.1, h - 0.1 - sag, d / 2 + 0.35).applyQuaternion(q).add(pos).clone());
     }
   });
-  const bulbMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 6, 4), new THREE.MeshBasicMaterial(), bulbs.length);
+  const bulbMesh = new THREE.InstancedMesh(
+    new THREE.SphereGeometry(0.11, 6, 4),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color().setScalar(GLOW_SCALE.bulbs) }),
+    bulbs.length,
+  );
   const palette = [0xff4b5c, 0xffd23f, 0x4fd67a, 0x4fb4ff, 0xff8fd1].map((x) => new THREE.Color(x));
   bulbs.forEach((b, i) => {
     bulbMesh.setMatrixAt(i, m.makeTranslation(b.x, b.y, b.z));
@@ -291,7 +306,7 @@ function streetLamps() {
     placed(new THREE.ConeGeometry(0.45, 0.35, 4), { y: 4.75, ry: Math.PI / 4 }),
   ]);
   const posts = new THREE.InstancedMesh(postGeo, new THREE.MeshLambertMaterial({ color: 0x1d2230 }), count);
-  const lanterns = new THREE.InstancedMesh(placed(new THREE.BoxGeometry(0.5, 0.6, 0.5), { y: 4.3 }), new THREE.MeshBasicMaterial({ color: 0xffd38a }), count);
+  const lanterns = new THREE.InstancedMesh(placed(new THREE.BoxGeometry(0.5, 0.6, 0.5), { y: 4.3 }), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd38a).multiplyScalar(GLOW_SCALE.lanterns) }), count);
   const glowMat = new THREE.SpriteMaterial({
     map: canvasTexture(64, (c, s) => {
       const grd = c.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);

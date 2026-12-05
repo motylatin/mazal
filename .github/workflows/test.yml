@@ -21,5 +21,7 @@ jobs:
         with:
           # node --test with a quoted glob needs Node 21+.
           node-version: 22
-      # Tests import only repo code, so no `npm install` / vendored assets are needed.
+      # Tests import repo code and npm packages (tween.js), never extension/vendor/,
+      # so `npm run setup` (which downloads the MediaPipe models) is not needed.
+      - run: npm ci
       - run: npm test

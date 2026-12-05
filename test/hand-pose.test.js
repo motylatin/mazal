@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CONFIG } from '../extension/lib/config.js';
 import { PinchDetector } from '../extension/lib/gestures/pinch-detector.js';
-import { classifyShape, isOpenHand, measureHand, Pose } from '../extension/lib/gestures/hand-pose.js';
+import { classifyShape, fuseShape, isOpenHand, measureHand, Pose } from '../extension/lib/gestures/hand-pose.js';
 import { fakeHand, SHAPES } from './fake-hand.js';
 
 const classify = (shape) => classifyShape(measureHand(fakeHand(shape)));
@@ -32,4 +32,14 @@ test('thumb equally close to index and middle fingertips is neither pinch', () =
   assert.equal([d.update(m), d.update(m), d.update(m)].some((o) => o.active), false);
   m.middlePinchRatio = 0.2;
   assert.equal([d.update(m), d.update(m)].at(-1).active, 'index');
+});
+
+test('fuseShape: a confident known label wins, anything else keeps the rule shape', () => {
+  assert.equal(fuseShape(Pose.NONE, { name: 'Open_Palm', score: 0.9 }, 0.6), Pose.PALM);
+  assert.equal(fuseShape(Pose.POINT, { name: 'Victory', score: 0.7 }, 0.6), Pose.TWO);
+  assert.equal(fuseShape(Pose.NONE, { name: 'Closed_Fist', score: 0.6 }, 0.6), Pose.FIST);
+  assert.equal(fuseShape(Pose.TWO, { name: 'Open_Palm', score: 0.5 }, 0.6), Pose.TWO, 'weak label');
+  assert.equal(fuseShape(Pose.PALM, { name: 'None', score: 0.95 }, 0.6), Pose.PALM, "'None' never blocks");
+  assert.equal(fuseShape(Pose.POINT, { name: 'Thumb_Up', score: 0.95 }, 0.6), Pose.POINT, 'unmapped label');
+  assert.equal(fuseShape(Pose.FIST, null, 0.6), Pose.FIST);
 });

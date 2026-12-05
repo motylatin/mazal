@@ -57,6 +57,9 @@
           <tbody id="gesture-rows"></tbody>
         </table>
         <p class="note">☝️ Index finger up always moves the cursor.</p>
+        <label class="check"><input type="checkbox" id="smartPoses"> Smart pose recognition</label>
+        <p class="note">A trained model helps tell an open palm, fist, two fingers and pointing apart, even when your
+           hand is turned. The camera panel shows what it sees. Turn it off to compare.</p>
         <p class="note warn" id="pause-note" hidden>No gesture is set to pause / resume. You can still pause from the toolbar button.</p>
       </section>
 
@@ -67,8 +70,12 @@
         <label class="row">Height <input type="range" id="zoneHeight" min="0.1" max="0.9" step="0.01"><output id="zoneHeight-out"></output></label>
         <label class="check"><input type="checkbox" id="zonePinned"> Pin the area in place</label>
         <p class="note">Unpinned, the box slides along when your hand pushes past an edge (it turns orange), like an air mouse.
-           Pinned, it stays put: drag it in the camera picture to place it.</p>
+           Pinned, it stays put: drag it in the camera picture to place it. The cursor only moves while your hand
+           is inside a pinned box; outside it (orange) the cursor waits where it was.</p>
         <button id="resetPin" class="secondary">Center the pinned area</button>
+        <label class="check"><input type="checkbox" id="miniMap"> Show the pointing map on every page</label>
+        <p class="note">A small map in the bottom-right corner of web pages and games shows your pointing area and
+           where your hand is in it, like the camera panel here but without the picture.</p>
 
         <h3>Try it</h3>
         <p>Point, then tap your thumb to your index fingertip. The click lands where you were pointing when your fingers

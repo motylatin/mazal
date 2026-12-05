@@ -100,6 +100,37 @@ export function classifyShape(m) {
   return Pose.NONE;
 }
 
+/**
+ * MediaPipe Gesture Recognizer's built-in labels that match one of our
+ * shapes. Its other labels (Thumb_Up, ILoveYou, None, ...) have no shape here.
+ */
+export const MODEL_SHAPES = Object.freeze({
+  Closed_Fist: Pose.FIST,
+  Open_Palm: Pose.PALM,
+  Victory: Pose.TWO,
+  Pointing_Up: Pose.POINT,
+});
+
+/**
+ * Combines the hand-written shape rules with the trained classifier's label.
+ *
+ * The rules judge each finger on its own and break down when fingers hide
+ * each other (a palm turned side-on, a loose fist); the classifier looks at
+ * the whole hand and copes better there. So a confident label that maps to
+ * one of our shapes wins. A weak label, or one we have no shape for, leaves
+ * the rules in charge: the classifier answering 'None' must not block a pose
+ * the rules recognise.
+ *
+ * @param {string} ruleShape from classifyShape
+ * @param {{name: string, score: number}|null} label classifier's top label
+ * @param {number} minScore labels below this score are ignored
+ * @returns {string} a Pose
+ */
+export function fuseShape(ruleShape, label, minScore) {
+  const modelShape = label && label.score >= minScore ? MODEL_SHAPES[label.name] : undefined;
+  return modelShape ?? ruleShape;
+}
+
 /** True when at least three long fingers are straight: the flat hand used for the slice. */
 export function isOpenHand(m) {
   const { index, middle, ring, pinky } = m.extended;

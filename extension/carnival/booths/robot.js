@@ -3,6 +3,11 @@ import { POINTS } from '../levels.js';
 import { numberDisk } from '../textures.js';
 import { Booth, Target, ease, mat } from './base.js';
 
+/** Eyes and antenna bulb brighter than white so the bloom picks them out (shared/glow.js). GUESS. */
+const EYE_GLOW = 1.7;
+/** Glow of the button to hit next: enough to stand out, low enough that its number stays readable. */
+const LIT_BUTTON_GLOW = 0.3;
+
 const BUTTONS = 5;
 const ROUNDS = 3;
 const COLORS = ['#ff4b5c', '#ff9f1c', '#4fd67a', '#3aa0ff', '#9b6bff'];
@@ -28,7 +33,8 @@ export class Robot extends Booth {
   }
 
   build() {
-    const tin = mat(0xd5e2f0, { metalness: 0.5, roughness: 0.35 });
+    // Brushed rather than polished: a mirror-like chest threw the lamp's glare straight at the player.
+    const tin = mat(0xc4d0de, { metalness: 0.3, roughness: 0.6 });
     const dark = mat(0x4a5670, { metalness: 0.6, roughness: 0.4 });
     const bot = new THREE.Group();
     bot.position.set(0, 0, -0.05);
@@ -41,7 +47,7 @@ export class Robot extends Booth {
     const head = new THREE.Group();
     head.position.y = 3.5;
     const skull = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.75, 0.6), tin);
-    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x7fffd4 });
+    const eyeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x7fffd4).multiplyScalar(EYE_GLOW) });
     this.eyes = [-0.25, 0.25].map((x) => {
       const eye = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 10), eyeMat);
       eye.position.set(x, 0.08, 0.3);
@@ -135,7 +141,7 @@ export class Robot extends Booth {
     const lit = !b.done && b.number === this.next;
     b.cap.material[1].map = numberDisk(b.number, b.done ? '#7f8c9a' : color, lit);
     b.cap.material[1].emissive?.set(lit ? 0xffee88 : 0x000000);
-    b.cap.material[1].emissiveIntensity = lit ? 0.5 : 0;
+    b.cap.material[1].emissiveIntensity = lit ? LIT_BUTTON_GLOW : 0;
     b.cap.material[1].needsUpdate = true;
     b.cap.material[0].color.set(b.done ? '#7f8c9a' : color);
   }
@@ -149,7 +155,7 @@ export class Robot extends Booth {
     const t = this.time;
     this.key.rotation.z += dt * 2;
     for (const [i, g] of this.gears.entries()) g.rotation.y += dt * (i ? -3 : 3);
-    this.bulb.material.color.setHSL((t * 0.3) % 1, 0.9, 0.6);
+    this.bulb.material.color.setHSL((t * 0.3) % 1, 0.9, 0.6).multiplyScalar(EYE_GLOW);
     if (this.dance > 0) {
       this.dance -= dt;
       this.bot.rotation.y = Math.sin(t * 10) * 0.3;
