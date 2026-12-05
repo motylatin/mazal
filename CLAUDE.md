@@ -35,7 +35,8 @@ There is no build step: `extension/` is loaded unpacked as-is.
   gesture, next to a way to try it.
 - `extension/popup/`, `extension/games/` (game list), `extension/game/` (Prism Slash; levels and
   the in-level ramp in `levels.js`), `extension/carnival/` (Carnival Pop!), `extension/tree/`
-  (Town Square Tree; round defaults in its `config.js`).
+  (Town Square Tree; round defaults in its `config.js`). A booth or level can carry its own scene
+  tweaks (Carnival's `warmLight` in `levels.js`).
 - `extension/shared/`: helpers the games share: `glow.js` (bloom, auto-off on slow PCs; mark glowing
   things by pushing their colour past 1), `juice.js` (tween.js pops, punches, camera kicks),
   `sfx.js` (ZzFX sound presets routed through a game's own audio graph).
@@ -66,11 +67,14 @@ There is no build step: `extension/` is loaded unpacked as-is.
 Playwright's bundled Chromium can load the extension with
 `--disable-extensions-except=<path> --load-extension=<path>`, and a fake camera with
 `--use-fake-device-for-media-stream --use-file-for-fake-video-capture=<file.y4m>`
-(an absolute path). Real-webcam feel cannot be tested this way; say so when reporting.
+(an absolute path). Real-webcam feel cannot be tested this way; say so when reporting. For a real hand, MediaPipe's
+sample photos (`storage.googleapis.com/mediapipe-tasks/gesture_recognizer/pointing_up.jpg`, ...)
+converted to y4m with ffmpeg work as a fake camera. Headless Playwright needs `channel: 'chromium'`
+to load extensions.
 
 ## CI and merge rules
 
-- `.github/workflows/test.yml` runs `npm test` on every pull request. Its `test` job is a
+- `.github/workflows/test.yml` runs `npm ci` and `npm test` on every pull request. Its `test` job is a
   required status check on `master`, so a failing PR cannot merge.
 - `master` only changes through pull requests (no direct or force pushes), and a PR needs the
   owner's approval (`.github/CODEOWNERS`). Claude works through the owner's GitHub account, so
